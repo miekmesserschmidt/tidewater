@@ -1,17 +1,48 @@
 [project]
 name = "domeoftherock"
 version = "0.1.0"
-description = "Add your description here"
+description = "Control a desktop environment through a tree of files"
 readme = "README.md"
 authors = [
     { name = "Miek Messerschmidt", email = "mmesserschmidt@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "astral>=3.2",
+    "httpx>=0.29.0",
+    "timezonefinder>=9.2.0",
+    "typer>=0.29.3",
+    "watchfiles>=1.3.0",
+]
 
 [project.scripts]
 domeoftherock = "domeoftherock:main"
 
+[project.entry-points."domeoftherock.plugins"]
+location = "domeoftherock_plugins.location:LocationPlugin"
+timezone = "domeoftherock_plugins.timezone:TimezonePlugin"
+weather = "domeoftherock_plugins.weather:WeatherPlugin"
+sun = "domeoftherock_plugins.sun:SunPlugin"
+
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = ["domeoftherock", "domeoftherock_plugins"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+extend-exclude = ["design"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+]
