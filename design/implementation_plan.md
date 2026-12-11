@@ -134,7 +134,8 @@ cleanly on SIGTERM.
 
 ## M3. Std links
 
-**Build** `std.py`, run by the core as an internal bus subscriber.
+**Build** `std.py`, run by the core as a synchronous bus tap rather than a queued
+subscriber, so it sees the tree as each event left it (design 1.4).
 
 - On startup create the four default links from 1.3.
 - For each link keep its chain: every hop and the final target. Recompute a chain when

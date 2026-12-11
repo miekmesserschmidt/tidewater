@@ -70,7 +70,18 @@ Links are relative, so the root can be moved. The core watches `std/` with inoti
 it also sees links changed by hand with `ln -sf`. On startup, and whenever a link or its
 target is removed, the core checks each link. A missing or dangling link is pointed back
 at its default and a `std.fallback` event is emitted, followed by `changed` for the
-link. A user's link that resolves is never touched.
+link. A user's link that resolves is never touched, and neither is a plain file put in
+place of a link.
+
+`std set {link} {target}` takes either a name, placed in the link's layout, or a path
+under `data/`. The target must exist.
+
+| Link | `std set` name `home` points at |
+|---|---|
+| `location` | `data/location/home` |
+| `timezone` | `data/timezone/home/utc` |
+| `weather` | `data/weather/by_name/home` |
+| `sun` | `data/sun/home` |
 
 ### 1.4 Event bus
 
@@ -116,6 +127,13 @@ A listener that cares about `std/location` therefore subscribes to that one path
 never resolves links itself. When a std link is re-pointed (by `std set`, by hand, by
 fallback, or because a link in its chain such as `by_name/std` moved), the core emits a
 single `changed` for the link itself, and listeners re-read everything under it.
+
+The core does this synchronously, at the moment a plugin emits each event, not as a
+queued listener. Weather writes a new cell and then re-points `by_name/std` in one go;
+a queued listener would only get to the first file event after the link had already
+moved, and would mirror every file of the new cell as well as the link. Handling each
+event when it is emitted sees the tree exactly as that event left it, and puts the
+mirror directly behind its source event on the bus.
 
 **Delivery.** Inside the daemon there is one ordered stream. Every plugin sees every
 event, including its own, in the same order, and filters by `path`. A plugin handles

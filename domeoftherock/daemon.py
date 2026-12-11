@@ -12,6 +12,7 @@ from domeoftherock.events import Bus
 from domeoftherock.host import Host, discover
 from domeoftherock.paths import Paths, ensure
 from domeoftherock.plugin import SystemClock
+from domeoftherock.std import Std
 from domeoftherock.tree import Tree
 
 log = logging.getLogger(__name__)
@@ -41,14 +42,13 @@ async def serve(paths: Paths) -> None:
     plugins = discover(config)
     log.info("root %s", paths.root)
     log.info("plugins: %s", ", ".join(p.name for p in plugins) or "none")
+    tree = Tree(paths.root)
+    bus = Bus(clock.now)
+    std = Std(tree, bus)
+    std.start()  # before the plugins, so they start with valid std links
     headers = {"User-Agent": f"domeoftherock/{version('domeoftherock')}"}
     async with httpx.AsyncClient(timeout=30, headers=headers) as http:
-        host = Host(
-            plugins,
-            tree=Tree(paths.root),
-            bus=Bus(clock.now),
-            clock=clock,
-            http=http,
-            config=config,
-        )
-        await host.run()
+        host = Host(plugins, tree=tree, bus=bus, clock=clock, http=http, config=config)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(std.watch(), name="std watch")
+            tasks.create_task(host.run(), name="plugins")

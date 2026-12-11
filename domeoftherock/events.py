@@ -48,6 +48,7 @@ class Bus:
     def __init__(self, now: Callable[[], datetime]) -> None:
         self._now = now
         self._subscribers: list[asyncio.Queue[Any]] = []
+        self._taps: list[Callable[[Event], None]] = []
 
     def subscribe(self, queue: asyncio.Queue[Any]) -> None:
         self._subscribers.append(queue)
@@ -55,6 +56,15 @@ class Bus:
     def unsubscribe(self, queue: asyncio.Queue[Any]) -> None:
         with contextlib.suppress(ValueError):
             self._subscribers.remove(queue)
+
+    def tap(self, handler: Callable[[Event], None]) -> None:
+        """Call `handler` with each event at the moment it is emitted.
+
+        For the core's std mirroring, which must see the tree exactly as the event
+        left it. Events the handler emits are queued right behind the one it was
+        given. An exception in the handler is logged, not raised to the emitter.
+        """
+        self._taps.append(handler)
 
     def emit(self, event: Event) -> Event:
         """Stamp `event` with the time and queue it for every subscriber.
@@ -66,4 +76,9 @@ class Bus:
         log.debug("%s", event.to_json())
         for queue in self._subscribers:
             queue.put_nowait(event)
+        for handler in self._taps:
+            try:
+                handler(event)
+            except Exception:
+                log.exception("bus tap failed on %s", event.to_json())
         return event

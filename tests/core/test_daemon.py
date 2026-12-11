@@ -56,7 +56,10 @@ def test_daemon_loads_plugins_and_stops_on_sigterm(tmp_path):
     try:
         log = Lines(daemon.stderr)
         log.wait_for("plugins: location, sun, timezone, weather")
+        log.wait_for("std/sun did not resolve")  # the last link checked
         assert (root / "run").is_dir()
+        for name in ("location", "timezone", "weather", "sun"):
+            assert (root / "std" / name).is_symlink()
         daemon.send_signal(signal.SIGTERM)
         log.wait_for("stopped")
         assert daemon.wait(timeout=10) == 0
