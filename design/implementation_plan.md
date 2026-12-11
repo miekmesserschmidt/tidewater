@@ -182,6 +182,9 @@ Built in three steps, simplest source first. Section 2.
 1. **Named locations.** `location set` and `location rm` commands with the reserved
    names and range checks. Watch `data/location/` and call `adopt()` for outside
    writes; invalid content emits `error` only. Deleted files emit `removed`.
+   `adopt()` keeps its hashes in memory and reports a file it has not seen as
+   changed, so on startup adopt the existing files without emitting events, or the
+   M9 restart test fails.
 2. **`system`.** Read the zone name from the `/etc/localtime` link, look it up in
    `/usr/share/zoneinfo/zone1970.tab`, then `zone.tab` for zones only listed there.
    Parse both coordinate forms (`±DDMM±DDDMM` and `±DDMMSS±DDDMMSS`). Re-check the
@@ -301,3 +304,4 @@ change, without an unexpected `error` event.
 | Free IP provider rate limits or changes its response | M5 | URL and field names are config; failures keep the last file |
 | Open-Meteo variable names differ from what the design assumes | M8 | Verify against the live API before writing the parser |
 | `timezonefinder` start-up time and memory | M6 | Load once and measure before tuning; its `in_memory` option trades memory for lookup speed |
+| Unix socket paths are limited to 107 bytes, and `{root}/run/ctl.sock` under a deep explicit root (pytest's `tmp_path`, for one) can exceed it | M4 | Check the length at startup and fail with a clear message; tests use a short temporary directory |

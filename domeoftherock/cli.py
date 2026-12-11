@@ -9,6 +9,8 @@ from typing import Annotated
 
 import typer
 
+from domeoftherock import paths
+
 app = typer.Typer(no_args_is_help=True)
 std_app = typer.Typer(no_args_is_help=True, help="Manage the std links.")
 app.add_typer(std_app, name="std")
@@ -25,12 +27,13 @@ def main(
     root: Annotated[
         Path | None,
         typer.Option(
-            help="Root of the tree. Defaults to $XDG_STATE_HOME/domeoftherock."
+            help="Root of the tree. Defaults to $DOMEOFTHEROCK_ROOT, "
+            "then $XDG_STATE_HOME/domeoftherock."
         ),
     ] = None,
 ) -> None:
     """Control a desktop environment through a tree of files."""
-    ctx.obj = root
+    ctx.obj = paths.resolve(root)
 
 
 @app.command()
