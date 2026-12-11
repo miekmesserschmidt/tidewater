@@ -1,9 +1,9 @@
 """Command line interface (design 1.6).
 
-Only the command surface exists so far. Each command is implemented in the milestone
-named in its message; until then it exits with status 1.
+Commands not implemented yet name the milestone that adds them and exit with status 1.
 """
 
+import logging
 from pathlib import Path
 from typing import Annotated
 
@@ -37,9 +37,20 @@ def main(
 
 
 @app.command()
-def daemon() -> None:
+def daemon(ctx: typer.Context) -> None:
     """Run the daemon in the foreground."""
-    _not_implemented("M2")
+    # Imported here so the client commands don't pay for loading httpx.
+    from domeoftherock import daemon
+    from domeoftherock.config import ConfigError
+
+    logging.basicConfig(
+        level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
+    )
+    try:
+        daemon.run(ctx.obj)
+    except ConfigError as e:
+        typer.echo(e, err=True)
+        raise typer.Exit(1) from e
 
 
 @app.command()

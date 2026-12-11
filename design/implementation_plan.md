@@ -52,14 +52,17 @@ tests/
 
 ## Additions to the design
 
-Planning turned up three things `Context` needs that section 1.5 does not list. They
-should be added to the design when M2 lands.
+Planning turned up three things `Context` needs that section 1.5 did not list, and M2
+added two more: `ctx.error()`, since plugins emit `error` events, and `ctx.post()`, so
+a plugin's timers and watchers feed its one inbox. All five are now in design 1.5.
 
 | Addition | Why |
 |---|---|
 | `ctx.clock` with `now()` and `sleep_until()` | The DST, midnight and 15-minute timers cannot be tested against the real clock. Tests swap in a fake one |
 | `ctx.http`, a shared `httpx.AsyncClient` | Tests replace it with `httpx.MockTransport`; no test touches the network |
 | `ctx.adopt(path)` | For files written by an outside process: emits `changed` if the content differs from what was last announced, without rewriting the file. `publish()` would rewrite it and re-trigger inotify |
+| `ctx.error(path, message)` | Plugins emit `error` for their own paths (design 6.1) |
+| `ctx.post(message)` | Timers and watchers post into the inbox, so the plugin handles one thing at a time |
 
 ## M0. Scaffolding
 
@@ -280,7 +283,6 @@ and which ones the `current` block offers, and save the responses as the fixture
   that did not change.
 - A systemd user unit, and a README covering install, the tree, and reading data from
   the shell.
-- Fold the three `Context` additions into the design doc.
 
 **Done when** the daemon runs for a day on a real machine, including one network
 change, without an unexpected `error` event.

@@ -37,7 +37,13 @@ different roots never share sockets.
 
 Settings (provider URLs, disabled plugins) are read from
 `$XDG_CONFIG_HOME/domeoftherock/config.toml`. Nothing under `~/.config` is written by
-the daemon.
+the daemon. Each plugin has a table named after it, which it receives as its config;
+`enabled = false` in that table stops the plugin being loaded.
+
+```toml
+[weather]
+enabled = false
+```
 
 ### 1.2 Files
 
@@ -134,16 +140,36 @@ class Plugin(Protocol):
     async def run(self, ctx: Context) -> None: ...   # runs until cancelled
 ```
 
-`Context` provides `root`, the plugin's config, `inbox()`, and the three calls that
-change the tree and emit the matching event: `publish(path, data)` and
-`link(path, target)` emit `changed`, `remove(path)` emits `removed`. None of them emits
-an event when nothing would change.
+`Context` provides:
 
-`inbox()` is an async iterator and the plugin's only input from the daemon. It yields
-two kinds of message in arrival order: every bus `Event`, and each `Command` addressed
-to this plugin. The plugin's own timers and watchers are handled in the same loop, so a
-plugin does one thing at a time and needs no locking. A plugin that raises is restarted with backoff and an `error` event
-is emitted. One plugin failing does not stop the others.
+| Member | Purpose |
+|---|---|
+| `root`, `config` | The root, and the plugin's table from `config.toml` |
+| `clock` | `now()` and `sleep_until(when)`, in UTC. Tests replace it with a fake clock |
+| `http` | A shared `httpx.AsyncClient`. Tests replace its transport, so no test touches the network |
+| `inbox()` | See below |
+| `post(message)` | Adds a message of the plugin's own, such as a timer firing, to its inbox |
+| `publish(path, data)` | Writes a file; emits `changed` |
+| `link(path, target)` | Points a symlink; emits `changed` |
+| `remove(path)` | Removes a file, link or directory; emits `removed` |
+| `adopt(path)` | Announces a file another process wrote; emits `changed` if its content is new. Unlike `publish()` it does not rewrite the file, which would trigger the plugin's own watcher again |
+| `error(path, message)` | Emits `error` |
+
+The calls that emit events take root-relative paths, may only touch paths under the
+plugin's own `data/{plugin}/`, and emit nothing when nothing changed.
+
+`inbox()` is an async iterator and the plugin's only input from the daemon. It yields,
+in arrival order, every bus `Event`, each `Command` addressed to this plugin, and the
+plugin's own posted messages. The plugin's timers and watchers post into it, so a
+plugin does one thing at a time and needs no locking.
+
+A plugin whose `run()` raises or returns is restarted after a backoff of 1 second,
+doubling on each crash up to 5 minutes, and back to 1 second once it has run for 5
+minutes. The core emits `error` for `data/{plugin}`. Commands the plugin had not yet
+answered are failed, and commands sent to it during the backoff fail at once. A
+restarted plugin gets a new inbox: events from while it was down are not replayed,
+since it rebuilds its files from disk when it starts. One plugin failing does not stop
+the others.
 
 ### 1.6 CLI
 

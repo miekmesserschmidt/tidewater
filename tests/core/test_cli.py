@@ -13,7 +13,7 @@ def test_help_lists_commands():
 
 
 def test_unimplemented_command_fails():
-    result = CliRunner().invoke(app, ["daemon"])
+    result = CliRunner().invoke(app, ["events"])
     assert result.exit_code == 1
 
 

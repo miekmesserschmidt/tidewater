@@ -65,7 +65,7 @@ class Tree:
         a missing link. `target` does not have to exist yet.
         """
         key, full = self._resolve(path)
-        target_key = _check(target)
+        target_key = normalize(target)
         full.parent.mkdir(parents=True, exist_ok=True)
         relative = os.path.relpath(
             Path(os.path.realpath(self.root)) / target_key,
@@ -114,7 +114,7 @@ class Tree:
         return True
 
     def _resolve(self, path: RelPath) -> tuple[str, Path]:
-        key = _check(path)
+        key = normalize(path)
         full = self.root / key
         real_parent = Path(os.path.realpath(full.parent))
         if not real_parent.is_relative_to(os.path.realpath(self.root)):
@@ -122,7 +122,7 @@ class Tree:
         return key, full
 
 
-def _check(path: RelPath) -> str:
+def normalize(path: RelPath) -> str:
     """Normalise a root-relative path, rejecting any that could leave the root."""
     rel = PurePosixPath(path)
     if rel.is_absolute() or not rel.parts or ".." in rel.parts:
