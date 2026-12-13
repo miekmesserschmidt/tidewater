@@ -84,15 +84,3 @@ def add_daemon(app: typer.Typer, setup: Callable[[Context, int | None], Daemon])
     ) -> None:
         """Run forever: refresh on start, on the timer, and when the input changes."""
         asyncio.run(daemon_.serve(setup(ctx.obj, refresh_cadence)))
-
-
-def not_implemented(name: str) -> typer.Typer:
-    """Placeholder app for executables of later phases."""
-    app = typer.Typer(name=name, add_completion=False, pretty_exceptions_enable=False)
-
-    @app.command()
-    def main() -> None:
-        """Not implemented yet."""
-        raise fail(f"{name}: not implemented")
-
-    return app

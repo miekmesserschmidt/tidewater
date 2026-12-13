@@ -40,7 +40,14 @@ async def get_json(
     except httpx.HTTPError as e:
         raise ProviderError(f"{url}: {e}") from None
     if not response.is_success:
-        raise ProviderError(f"{url}: HTTP {response.status_code}")
+        reason = ""
+        try:
+            body = response.json()
+            if isinstance(body, dict):
+                reason = body.get("reason") or body.get("message") or ""
+        except ValueError:
+            pass
+        raise ProviderError(f"{url}: HTTP {response.status_code}{f': {reason}' if reason else ''}")
     try:
         return response.json()
     except ValueError:
