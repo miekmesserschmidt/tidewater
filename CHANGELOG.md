@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-13
+
+### Fixed
+
+- `nix flake check` passes. The NixOS VM test checks that settings merge over
+  the defaults, that the daemons run for a user and fill `std/`, that a rebuild
+  with new settings restarts them, that `configFile` replaces the settings, and
+  that an unknown key shows up in the journal.
+
+### Changed
+
+- README: how to run the Nix checks.
+
 ## 0.2.0 - 2026-12-13
 
 ### Changed

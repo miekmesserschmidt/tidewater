@@ -1,6 +1,6 @@
 [project]
 name = "tidewater"
-version = "0.2.0"
+version = "0.2.1"
 description = "Small daemons that keep weather, location and public ip data fresh in JSON files"
 requires-python = ">=3.14"
 license = "MIT"

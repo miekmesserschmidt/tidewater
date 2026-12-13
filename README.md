@@ -192,6 +192,14 @@ uv run pytest -m live       # the providers, for real
 uv run ruff check . && uv run ruff format --check .
 ```
 
+With Nix:
+
+```sh
+nix develop                 # Python 3.14, uv and ruff
+nix build                   # the package; runs the test suite in the build
+nix flake check             # the package, plus a NixOS VM test of the module
+```
+
 
 License
 -------
