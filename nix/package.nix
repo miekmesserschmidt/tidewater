@@ -12,6 +12,7 @@ python3Packages.buildPythonApplication {
     root = ./..;
     fileset = lib.fileset.unions [
       ../pyproject.toml
+      ../LICENSE
       ../src
       ../tests
       ../systemd
@@ -50,6 +51,7 @@ python3Packages.buildPythonApplication {
   meta = {
     description = "Small daemons that keep weather, location and public ip data fresh in JSON files";
     homepage = "https://github.com/miekmesserschmidt/tidewater";
+    license = lib.licenses.mit;
     platforms = lib.platforms.linux;
     mainProgram = "tidewater-monitor";
   };

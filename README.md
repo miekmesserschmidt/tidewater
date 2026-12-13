@@ -191,3 +191,9 @@ uv run pytest               # unit and end-to-end tests; no network
 uv run pytest -m live       # the providers, for real
 uv run ruff check . && uv run ruff format --check .
 ```
+
+
+License
+-------
+
+MIT; see [LICENSE](LICENSE).
