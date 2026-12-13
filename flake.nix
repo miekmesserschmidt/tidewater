@@ -73,6 +73,22 @@
             ];
           };
           failed = lib.filter (a: !a.assertion) both.config.assertions;
+          # The wallpaper-colors daemon without a profile must fail an assertion.
+          noProfile = lib.nixosSystem {
+            inherit system;
+            modules = [
+              self.nixosModules.default
+              {
+                boot.isContainer = true;
+                system.stateVersion = "26.05";
+                services.tidewater = {
+                  enable = true;
+                  daemons = [ "wallpaper-colors" ];
+                };
+              }
+            ];
+          };
+          noProfileFailed = lib.filter (a: !a.assertion) noProfile.config.assertions;
         in
         {
           package = self.packages.${system}.default;
@@ -80,6 +96,9 @@
           both-set =
             assert lib.any (a: lib.hasPrefix "services.tidewater" a.message) failed;
             pkgs.runCommand "tidewater-both-set" { } "touch $out";
+          colors-without-profile =
+            assert lib.any (a: lib.hasInfix "wallpaper-colors daemon needs" a.message) noProfileFailed;
+            pkgs.runCommand "tidewater-colors-without-profile" { } "touch $out";
         }
       );
     };

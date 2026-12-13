@@ -9,11 +9,14 @@
 let
   cfg = config.services.tidewater;
   toml = pkgs.formats.toml { };
-  daemons = [
+  # Run by default; "wallpaper-colors" needs configured profiles, so it is opt-in.
+  defaultDaemons = [
     "public-ip"
     "location"
     "weather"
   ];
+  daemons = defaultDaemons ++ [ "wallpaper-colors" ];
+  colorsEnabled = lib.elem "wallpaper-colors" cfg.daemons;
 
   # The defaults of design §3.3. No `root`: each user keeps ~/.local/state/tidewater.
   defaults = {
@@ -86,8 +89,27 @@ in
 
     daemons = lib.mkOption {
       type = lib.types.listOf (lib.types.enum daemons);
-      default = daemons;
-      description = "The daemons to run.";
+      default = defaultDaemons;
+      example = [
+        "public-ip"
+        "location"
+        "weather"
+        "wallpaper-colors"
+      ];
+      description = ''
+        The daemons to run. `wallpaper-colors` is not run by default: it needs
+        at least one `[[wallpaper-colors.profile]]` in the settings.
+      '';
+    };
+
+    wallpaperColors.path = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ ];
+      example = lib.literalExpression "[ pkgs.matugen ]";
+      description = ''
+        Packages on the `PATH` of the wallpaper-colors daemon, for the commands
+        of the color profiles (tidewater, `sh` and coreutils are always there).
+      '';
     };
   };
 
@@ -96,6 +118,11 @@ in
       {
         assertion = cfg.configFile == null || cfg.settings == { };
         message = "services.tidewater: set either `settings` or `configFile`, not both.";
+      }
+      {
+        assertion =
+          !colorsEnabled || cfg.configFile != null || (cfg.settings.wallpaper-colors.profile or [ ]) != [ ];
+        message = "services.tidewater: the wallpaper-colors daemon needs at least one settings.wallpaper-colors.profile.";
       }
     ];
 
@@ -106,7 +133,19 @@ in
     environment.etc."xdg/tidewater/config.toml".source = configFile;
 
     systemd.user.services = lib.genAttrs (map (name: "tidewater-${name}") cfg.daemons) (unit: {
-      description = "tidewater: keep std/${lib.removePrefix "tidewater-" unit} fresh";
+      description =
+        if unit == "tidewater-wallpaper-colors" then
+          "tidewater: keep std/color-profile in step with the wallpaper"
+        else
+          "tidewater: keep std/${lib.removePrefix "tidewater-" unit} fresh";
+      path = lib.optionals (unit == "tidewater-wallpaper-colors") (
+        [
+          cfg.package # tidewater-matugen-to-color-schema
+          pkgs.bash
+          pkgs.coreutils
+        ]
+        ++ cfg.wallpaperColors.path
+      );
       documentation = [ "https://github.com/miekmesserschmidt/tidewater" ];
       wantedBy = [ "default.target" ];
       restartTriggers = [ configFile ];

@@ -1,0 +1,12 @@
+[Unit]
+Description=tidewater: Keep std/color-profile in step with the wallpaper
+Documentation=https://github.com/miekmesserschmidt/tidewater
+
+[Service]
+# `uv tool install` puts the executables in ~/.local/bin.
+ExecStart=%h/.local/bin/tidewater-wallpaper-colors daemon
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

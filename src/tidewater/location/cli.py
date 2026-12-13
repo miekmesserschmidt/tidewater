@@ -81,7 +81,7 @@ def setup(c: Context, cadence: int | None) -> Daemon:
     return Daemon(
         refresh=lambda: refresh_.refresh(c.paths),
         cadence=c.config.location.refresh_cadence if cadence is None else cadence,
-        watch=c.paths.public_ip_link,
+        watch=(c.paths.public_ip_link,),
         input_changed=lambda: refresh_.input_changed(c.paths),
     )
 

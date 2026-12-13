@@ -1,6 +1,6 @@
 [project]
 name = "tidewater"
-version = "0.2.1"
+version = "0.3.0"
 description = "Small daemons that keep weather, location and public ip data fresh in JSON files"
 requires-python = ">=3.14"
 license = "MIT"
@@ -17,6 +17,9 @@ tidewater-monitor = "tidewater.core.monitor:main"
 tidewater-public-ip = "tidewater.public_ip.cli:main"
 tidewater-location = "tidewater.location.cli:main"
 tidewater-weather = "tidewater.weather.cli:main"
+tidewater-wallpaper = "tidewater.wallpaper.cli:main"
+tidewater-wallpaper-colors = "tidewater.wallpaper_colors.cli:main"
+tidewater-matugen-to-color-schema = "tidewater.wallpaper_colors.matugen:main"
 
 [dependency-groups]
 dev = [

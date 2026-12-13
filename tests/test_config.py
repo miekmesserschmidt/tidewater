@@ -77,3 +77,59 @@ def test_files_are_not_merged(tmp_path):
     write(tmp_path / "etc-xdg/tidewater/config.toml", "[weather]\nforecast-days = 3\n")
     write(tmp_path / "config/tidewater/config.toml", "[weather]\nhistory-days = 1\n")
     assert load().weather.forecast_days == 7
+
+
+WALLPAPER = """
+[wallpaper-colors]
+refresh-cadence = 5
+
+[[wallpaper-colors.profile]]
+name = "dark"
+command = ["sh", "-c", "echo", "{image}"]
+
+[[wallpaper-colors.profile]]
+name = "light-2"
+command = ["computer"]
+active = false
+timeout = 5
+"""
+
+
+def test_wallpaper_colors(tmp_path):
+    config = load(write(tmp_path / "c.toml", WALLPAPER))
+    colors = config.wallpaper_colors
+    assert colors.refresh_cadence == 5
+    assert [p.name for p in colors.profile] == ["dark", "light-2"]
+    assert colors.profile[0].command == ("sh", "-c", "echo", "{image}")
+    assert (colors.profile[0].active, colors.profile[0].timeout) == (True, 60)
+    assert (colors.profile[1].active, colors.profile[1].timeout) == (False, 5)
+    assert colors.get("light-2") is colors.profile[1]
+    assert colors.get("nope") is None
+
+
+def test_wallpaper_colors_default():
+    assert load().wallpaper_colors.profile == ()
+    assert load().wallpaper_colors.refresh_cadence == 0
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        'name = "Dark"\ncommand = ["x"]',
+        'name = "a/b"\ncommand = ["x"]',
+        'name = "dark"\ncommand = []',
+        'name = "dark"',
+        'name = "dark"\ncommand = ["x"]\ntimeout = 0',
+        'name = "dark"\ncommand = ["x"]\ncolour = "blue"',
+        'name = "dark"\ncommand = "x"',
+    ],
+)
+def test_wallpaper_colors_invalid_profile(tmp_path, profile):
+    with pytest.raises(ConfigError):
+        load(write(tmp_path / "c.toml", f"[[wallpaper-colors.profile]]\n{profile}\n"))
+
+
+def test_wallpaper_colors_duplicate_names(tmp_path):
+    text = '[[wallpaper-colors.profile]]\nname = "a"\ncommand = ["x"]\n' * 2
+    with pytest.raises(ConfigError, match="unique"):
+        load(write(tmp_path / "c.toml", text))

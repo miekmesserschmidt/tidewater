@@ -57,7 +57,7 @@ def setup(c: Context, cadence: int | None) -> Daemon:
     return Daemon(
         refresh=lambda: refresh_.refresh(c.paths, c.config.weather),
         cadence=c.config.weather.refresh_cadence if cadence is None else cadence,
-        watch=c.paths.location_link,
+        watch=(c.paths.location_link,),
         input_changed=lambda: refresh_.input_changed(c.paths),
     )
 

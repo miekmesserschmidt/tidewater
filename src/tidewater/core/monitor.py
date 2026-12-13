@@ -143,34 +143,39 @@ async def watch(path: Path | str) -> AsyncIterator[None]:
     try:
         await watchers.started()
         while True:
-            # Catch what happened before the watches were in place.
             chain = resolve(path)
-            if signature(chain) != current:
-                current = signature(chain)
-                yield
-            else:
-                paths = await watchers.queue.get()
-                loop = asyncio.get_running_loop()
-                deadline = loop.time() + MERGE
-                while (left := deadline - loop.time()) > 0:
-                    try:
-                        paths |= await asyncio.wait_for(watchers.queue.get(), left)
-                    except TimeoutError:
-                        break
-                paths = {p for p in paths if not is_temp_name(p.name)}
-                chain = resolve(path)
-                new = signature(chain)
-                touched = any(
-                    p == chain.target or (chain.exists and _below(p, chain.target)) for p in paths
-                )
-                if new != current or touched:
-                    current = new
-                    yield
+            # Directories on the way to the endpoint may have been created while
+            # the watches were being moved, without an event left to report it:
+            # move them until the watch set is stable before waiting.
             if watch_set(chain) != watched:
                 watched = watch_set(chain)
                 await watchers.close()
                 watchers = _Watchers(*watched)
                 await watchers.started()
+                continue
+            # Catch what happened before the watches were in place.
+            if signature(chain) != current:
+                current = signature(chain)
+                yield
+                continue
+            paths = await watchers.queue.get()
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + MERGE
+            while (left := deadline - loop.time()) > 0:
+                try:
+                    paths |= await asyncio.wait_for(watchers.queue.get(), left)
+                except TimeoutError:
+                    break
+            paths = {p for p in paths if not is_temp_name(p.name)}
+            chain = resolve(path)
+            touched = any(
+                p == chain.target or (chain.exists and _below(p, chain.target)) for p in paths
+            )
+            # A changed signature is reported at the top of the loop; content
+            # changes below a directory endpoint leave it unchanged.
+            if touched:
+                current = signature(chain)
+                yield
     finally:
         await watchers.close()
 

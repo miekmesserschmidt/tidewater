@@ -8,6 +8,9 @@ EXECUTABLES = [
     "tidewater-public-ip",
     "tidewater-location",
     "tidewater-weather",
+    "tidewater-wallpaper",
+    "tidewater-wallpaper-colors",
+    "tidewater-matugen-to-color-schema",
 ]
 
 

@@ -3,8 +3,9 @@
 import os
 import tomllib
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from tidewater.core.errors import ConfigError
 
@@ -32,11 +33,34 @@ class WeatherSettings(Section):
     history_days: int = Field(7, ge=0, le=92)
 
 
+class ColorProfileSettings(Section):
+    name: str = Field(pattern=r"^[a-z0-9-]+$")
+    command: tuple[str, ...] = Field(min_length=1)
+    active: bool = True
+    timeout: float = Field(60, gt=0)  # seconds
+
+
+class WallpaperColorsSettings(Section):
+    refresh_cadence: int = Field(0, ge=0)
+    profile: tuple[ColorProfileSettings, ...] = ()
+
+    @model_validator(mode="after")
+    def unique_names(self) -> Self:
+        names = [p.name for p in self.profile]
+        if duplicates := sorted({n for n in names if names.count(n) > 1}):
+            raise ValueError(f"profile names must be unique: {', '.join(duplicates)}")
+        return self
+
+    def get(self, name: str) -> ColorProfileSettings | None:
+        return next((p for p in self.profile if p.name == name), None)
+
+
 class Config(Section):
     root: str | None = None
     public_ip: PublicIpSettings = PublicIpSettings()
     location: LocationSettings = LocationSettings()
     weather: WeatherSettings = WeatherSettings()
+    wallpaper_colors: WallpaperColorsSettings = WallpaperColorsSettings()
 
 
 def find() -> Path | None:

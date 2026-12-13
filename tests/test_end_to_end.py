@@ -4,11 +4,13 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 from fake_providers import IP_B, IP_C, Fake
-from support import executable
+from support import executable, png
 
 from tidewater.core.files import is_temp_name
 
@@ -49,6 +51,7 @@ def tidewater(tmp_path):
 
     run.start = start
     run.root = root
+    run.config = config
     yield run
     for proc in procs.values():
         if proc.poll() is None:
@@ -136,4 +139,61 @@ def test_sigterm_mid_refresh_leaves_whole_files(fake, tidewater, delay):
     time.sleep(delay)
     proc.send_signal(signal.SIGTERM)
     assert proc.wait(5) == 0
+    check_integrity(root)
+
+
+# wallpaper and colors
+
+COMPUTER = Path(__file__).parent / "fixtures" / "computers" / "computer.py"
+
+
+def add_profile(config, name, behaviour, active=True):
+    command = json.dumps([sys.executable, str(COMPUTER), behaviour, "{image}"])
+    with open(config, "a") as f:
+        f.write(f'\n[[wallpaper-colors.profile]]\nname = "{name}"\ncommand = {command}\n'
+                f"active = {str(active).lower()}\n")  # fmt: skip
+
+
+def color_profile(root):
+    try:
+        return json.loads((root / "std" / "color-profile").read_text())
+    except OSError:
+        return None
+
+
+def test_wallpaper_colors(tidewater, tmp_path):
+    root = tidewater.root
+    add_profile(tidewater.config, "dark", "dark")
+    add_profile(tidewater.config, "light", "light", active=False)
+    blue = png(tmp_path / "blue.png", (30, 60, 200))
+    red = png(tmp_path / "red.png", (200, 30, 30))
+
+    tidewater.start("wallpaper-colors")
+    tidewater("wallpaper", "set", str(blue))
+    wait_for(lambda: (color_profile(root) or {}).get("wallpaper") == str(blue))
+    assert color_profile(root)["name"] == "dark"
+
+    tidewater("wallpaper", "set", str(red))
+    wait_for(lambda: (color_profile(root) or {}).get("wallpaper") == str(red))
+
+    tidewater("wallpaper-colors", "profile", "set", "light")
+    wait_for(lambda: (color_profile(root) or {}).get("name") == "light")
+    assert color_profile(root)["mode"] == "light"
+    assert "* light inactive" in tidewater("wallpaper-colors", "profile", "list")
+    check_integrity(root)
+
+
+def test_wallpaper_colors_sigterm_kills_computer(tidewater, tmp_path, monkeypatch):
+    root = tidewater.root
+    pid_file = tmp_path / "computer.pid"
+    monkeypatch.setenv("COMPUTER_PID_FILE", str(pid_file))
+    add_profile(tidewater.config, "slow", "hang")
+    tidewater("wallpaper", "set", str(png(tmp_path / "blue.png", (30, 60, 200))))
+    proc = tidewater.start("wallpaper-colors")
+    wait_for(lambda: pid_file.exists() and pid_file.read_text())
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(5) == 0
+    pid = int(pid_file.read_text())
+    wait_for(lambda: not Path(f"/proc/{pid}").exists(), timeout=5)
+    assert not (root / "cache" / "color-profile-of-wallpaper").exists()
     check_integrity(root)

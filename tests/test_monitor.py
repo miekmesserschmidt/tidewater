@@ -252,7 +252,7 @@ async def test_daemon_refreshes_only_when_input_changed(tmp_path):
         refreshes.append(1)
 
     daemon = Daemon(
-        refresh=refresh, cadence=0, watch=tmp_path / "up", input_changed=lambda: changed
+        refresh=refresh, cadence=0, watch=(tmp_path / "up",), input_changed=lambda: changed
     )
     task = asyncio.create_task(Loop(daemon).run())
     try:
@@ -265,6 +265,33 @@ async def test_daemon_refreshes_only_when_input_changed(tmp_path):
         write(tmp_path / "up", 1)
         await asyncio.sleep(QUIET)
         assert len(refreshes) == 2
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_daemon_watches_several_endpoints(tmp_path):
+    refreshes = []
+
+    async def refresh():
+        refreshes.append(1)
+        await asyncio.sleep(0.05)
+
+    daemon = Daemon(refresh=refresh, cadence=0, watch=(tmp_path / "a", tmp_path / "b"))
+    task = asyncio.create_task(Loop(daemon).run())
+    try:
+        await asyncio.sleep(ARMED)
+        assert len(refreshes) == 1  # the start refresh
+        write(tmp_path / "a")
+        await asyncio.sleep(QUIET)
+        assert len(refreshes) == 2
+        write(tmp_path / "b")
+        await asyncio.sleep(QUIET)
+        assert len(refreshes) == 3
+        write(tmp_path / "a", 1)
+        write(tmp_path / "b", 1)
+        await asyncio.sleep(QUIET)
+        assert len(refreshes) == 4  # both at once: one refresh
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
@@ -306,3 +333,41 @@ def test_monitor_exits_0_when_reader_goes_away(tmp_path):
         proc.kill()
     assert proc.returncode == 0
     assert proc.stderr.read() == ""
+
+
+async def test_directory_created_while_watches_move(tmp_path, monkeypatch):
+    """A directory on the way to the endpoint appears while the watches are being
+    moved, so no event reports it; the watch must still end up on it."""
+    from tidewater.core import monitor
+
+    root = tmp_path / "root"
+    started = monitor._Watchers.started
+    pending = []
+
+    async def started_with_race(self):
+        if pending:
+            pending.pop()()  # before the new watches are armed
+        await started(self)
+
+    monkeypatch.setattr(monitor._Watchers, "started", started_with_race)
+    count = 0
+
+    async def run():
+        nonlocal count
+        async for _ in watch(root / "std" / "name"):
+            count += 1
+
+    task = asyncio.create_task(run())
+    try:
+        await asyncio.sleep(ARMED)
+        pending.append(lambda: (root / "std").mkdir())
+        root.mkdir()  # the watches move to root/, and std/ appears meanwhile
+        await asyncio.sleep(QUIET)
+        # The target is outside the root: nothing else happens in root/.
+        write(tmp_path / "elsewhere" / "name")
+        point_link(root / "std" / "name", tmp_path / "elsewhere" / "name")
+        await asyncio.sleep(QUIET)
+        assert count == 1
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

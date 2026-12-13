@@ -67,3 +67,30 @@ class Paths:
     @property
     def weather_link(self) -> Path:
         return self.std / "weather"
+
+    # wallpaper
+
+    @property
+    def wallpaper_link(self) -> Path:
+        return self.std / "wallpaper"
+
+    # wallpaper-colors
+
+    @property
+    def color_profile_name_file(self) -> Path:
+        return self.cache / "color-profile-name"
+
+    @property
+    def color_profile_name_link(self) -> Path:
+        return self.std / "color-profile-name"
+
+    def color_profile_file(self, image: str, profile: str) -> Path:
+        return self.cache / "color-profile-of-wallpaper" / image / profile
+
+    @property
+    def color_profile_of_wallpaper_link(self) -> Path:
+        return self.std / "color-profile-of-wallpaper"
+
+    @property
+    def color_profile_link(self) -> Path:
+        return self.std / "color-profile"

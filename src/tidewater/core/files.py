@@ -43,16 +43,24 @@ def write_json(path: Path, model: BaseModel) -> None:
 
 def point_link(link: Path, target: Path) -> None:
     """Make `link` a relative symlink to `target`, atomically; no-op if it already is."""
-    relative = os.path.relpath(target, link.parent)
+    _point(link, os.path.relpath(target, link.parent))
+
+
+def point_link_absolute(link: Path, target: Path) -> None:
+    """Like `point_link`, with an absolute target (for files outside the root)."""
+    _point(link, os.path.abspath(target))
+
+
+def _point(link: Path, destination: str) -> None:
     try:
-        if os.readlink(link) == relative:
+        if os.readlink(link) == destination:
             return
-    except FileNotFoundError, OSError:
+    except OSError:
         pass
     link.parent.mkdir(parents=True, exist_ok=True)
     tmp = temp_name(link)
     try:
-        os.symlink(relative, tmp)
+        os.symlink(destination, tmp)
         os.replace(tmp, link)
     except BaseException:
         tmp.unlink(missing_ok=True)

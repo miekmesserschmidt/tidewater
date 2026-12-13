@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-13
+
+### Added
+
+- `tidewater-wallpaper set IMAGE` / `show`: records the wallpaper as
+  `std/wallpaper`, an absolute link to the image.
+- `tidewater-wallpaper-colors`: computes color profiles of the wallpaper by
+  running commands you configure (`[[wallpaper-colors.profile]]`), and keeps
+  `std/color-profile` pointing at the selected one. A profile holds the 37
+  Material Design 3 color roles and the six tonal palettes (`error-0`,
+  `error-10`, …). Profiles are cached per image content and command.
+  `profile list` and `profile set` choose the profile; the daemon follows the
+  wallpaper and the selection.
+- The NixOS module can run the wallpaper-colors daemon (opt-in through
+  `services.tidewater.daemons`), with `services.tidewater.wallpaperColors.path`
+  for the tools its commands need.
+- `tidewater-matugen-to-color-schema`: converts matugen 4's `--json hex`
+  output into the color schema, for use in a profile command.
+- The README documents the whole color schema.
+- A daemon can watch several endpoints.
+
+### Fixed
+
+- `tidewater-monitor` and the daemons could miss every later change of an
+  endpoint when a directory on the way to it appeared while the watches were
+  being moved, as on a fresh root.
+
 ## 0.2.1 - 2026-12-13
 
 ### Fixed

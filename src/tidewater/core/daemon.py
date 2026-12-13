@@ -28,7 +28,7 @@ type Sleep = Callable[[float], Awaitable[object]]
 class Daemon:
     refresh: Callable[[], Awaitable[object]]
     cadence: int  # minutes; 0 = no timer
-    watch: Path | None = None
+    watch: tuple[Path, ...] = ()  # endpoints; a change of any is checked with input_changed
     input_changed: Callable[[], bool] | None = None
 
 
@@ -84,9 +84,7 @@ class Loop:
     async def run(self) -> None:
         self.trigger()
         timer: asyncio.Task[None] | None = None
-        watcher = None
-        if self.daemon.watch is not None:
-            watcher = asyncio.create_task(self._watch(self.daemon.watch))
+        watchers = [asyncio.create_task(self._watch(endpoint)) for endpoint in self.daemon.watch]
         try:
             while True:
                 await self.wanted.wait()
@@ -103,9 +101,9 @@ class Loop:
         finally:
             if timer is not None:
                 timer.cancel()
-            if watcher is not None:
+            for watcher in watchers:
                 watcher.cancel()
-                await asyncio.gather(watcher, return_exceptions=True)
+            await asyncio.gather(*watchers, return_exceptions=True)
 
 
 async def until_signal(work: Coroutine[Any, Any, object]) -> None:
@@ -130,7 +128,7 @@ async def serve(daemon: Daemon) -> None:
     log.info(
         "started; %s%s",
         f"refresh every {minutes} minute{'s' * (minutes != 1)}" if minutes else "timer off",
-        f"; watching {daemon.watch}" if daemon.watch else "",
+        f"; watching {', '.join(map(str, daemon.watch))}" if daemon.watch else "",
     )
     await until_signal(Loop(daemon).run())
     log.info("stopped")

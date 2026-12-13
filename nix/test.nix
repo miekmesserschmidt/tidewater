@@ -6,6 +6,16 @@ let
   base = "http://127.0.0.1:${toString port}";
   tests = "${self}/tests";
 
+  # A small PNG, written with the stdlib helper of the test suite.
+  makePng = pkgs.writeScript "make-png" ''
+    #!${pkgs.python3}/bin/python3
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, "${tests}")
+    from support import png
+    png(Path(sys.argv[1]), (30, 60, 200))
+  '';
+
   # Every machine: the module, one lingering user (so the user services start
   # without a login), and the fake providers.
   common = {
@@ -40,6 +50,26 @@ pkgs.testers.runNixOSTest {
     machine = {
       imports = [ common ];
       services.tidewater.settings.weather.refresh-cadence = 5;
+      services.tidewater.daemons = [
+        "public-ip"
+        "location"
+        "weather"
+        "wallpaper-colors"
+      ];
+      services.tidewater.settings.wallpaper-colors.profile = [
+        {
+          name = "dark";
+          # The recorded matugen output, through the converter: checks that
+          # tidewater's own commands are on the daemon's PATH.
+          command = [
+            "sh"
+            "-c"
+            "test -f \"$1\" && cat ${tests}/fixtures/matugen-4.2.0.json | tidewater-matugen-to-color-schema --mode dark"
+            "sh"
+            "{image}"
+          ];
+        }
+      ];
       specialisation.changed.configuration = {
         services.tidewater.settings.weather.refresh-cadence = pkgs.lib.mkForce 6;
       };
@@ -62,6 +92,7 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    import json
     import tomllib
 
     def config(node):
@@ -76,7 +107,9 @@ pkgs.testers.runNixOSTest {
             "public-ip": {"refresh-cadence": 10},
             "location": {"refresh-cadence": 0},
             "weather": {"refresh-cadence": 5, "forecast-days": 7, "history-days": 7},
+            "wallpaper-colors": config(machine)["wallpaper-colors"],
         }, config(machine)
+        assert [p["name"] for p in config(machine)["wallpaper-colors"]["profile"]] == ["dark"]
 
     with subtest("the chain runs for a user"):
         machine.wait_for_unit("fake-providers.service")
@@ -85,6 +118,16 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(f"test -f {state}/std/weather/meta", timeout=120)
         machine.succeed(f"readlink {state}/std/weather | grep -- -26.20/28.04")
         machine.succeed("su - alice -c 'tidewater-location --help'")
+
+    with subtest("a wallpaper gets a color profile"):
+        machine.wait_for_unit("tidewater-wallpaper-colors.service", "alice")
+        machine.succeed("su - alice -c '${makePng} /home/alice/blue.png'")
+        machine.succeed("su - alice -c 'tidewater-wallpaper set /home/alice/blue.png'")
+        machine.wait_until_succeeds(f"test -f {state}/std/color-profile", timeout=60)
+        profile = json.loads(machine.succeed(f"cat {state}/std/color-profile"))
+        assert profile["name"] == "dark" and profile["mode"] == "dark", profile
+        assert "error-0" in profile["palettes"], profile["palettes"]
+        assert profile["wallpaper"] == "/home/alice/blue.png", profile
 
     with subtest("a rebuild with new settings restarts the daemons"):
         def pid():
