@@ -6,12 +6,13 @@ import pytest
 from typer.testing import CliRunner
 
 from tidewater.core import http
-from tidewater.core.config import PublicIpSettings
+from tidewater.core.cli import Context
+from tidewater.core.config import Config, PublicIpSettings
 from tidewater.core.errors import ProviderError
 from tidewater.core.paths import Paths
 from tidewater.public_ip import provider
-from tidewater.public_ip.cli import app
-from tidewater.public_ip.refresh import refresh
+from tidewater.public_ip.cli import app, setup
+from tidewater.public_ip.refresh import Carry, refresh
 
 V4 = "203.0.113.7"
 V6 = "2001:db8::7"
@@ -82,9 +83,9 @@ def paths(tmp_path):
     return Paths(tmp_path / "root")
 
 
-async def run_refresh(paths, v4, v6):
+async def run_refresh(paths, v4, v6, carry=None):
     async with http.client(transport(v4, v6)) as client:
-        return await refresh(paths, PublicIpSettings(), client=client)
+        return await refresh(paths, PublicIpSettings(), client=client, carry=carry)
 
 
 async def test_refresh_writes_file_and_link(paths):
@@ -102,6 +103,56 @@ async def test_failure_leaves_old_file(paths):
     with pytest.raises(ProviderError):
         await run_refresh(paths, fail, fail)
     assert paths.public_ip_file.read_bytes() == before
+
+
+# carry-over (daemon only)
+
+
+async def test_carry_keeps_address_for_two_failures(paths):
+    carry = Carry()
+    await run_refresh(paths, ok(V4), ok(V6), carry)
+    for _ in range(2):
+        result = await run_refresh(paths, fail, ok(V6), carry)
+        assert result.ipv4 == IPv4Address(V4)
+    result = await run_refresh(paths, fail, ok(V6), carry)
+    assert result.ipv4 is None
+    assert json.loads(paths.public_ip_file.read_text())["ipv4"] is None
+
+
+async def test_carry_success_resets_count(paths):
+    carry = Carry()
+    await run_refresh(paths, ok(V4), ok(V6), carry)
+    for _ in range(2):
+        await run_refresh(paths, fail, ok(V6), carry)
+    await run_refresh(paths, ok(V4), ok(V6), carry)
+    for _ in range(2):
+        result = await run_refresh(paths, fail, ok(V6), carry)
+        assert result.ipv4 == IPv4Address(V4)
+
+
+async def test_carry_per_family(paths):
+    carry = Carry()
+    await run_refresh(paths, ok(V4), ok(V6), carry)
+    result = await run_refresh(paths, ok(V4), fail, carry)
+    assert (result.ipv4, result.ipv6) == (IPv4Address(V4), IPv6Address(V6))
+
+
+async def test_carry_without_previous_file(paths):
+    result = await run_refresh(paths, fail, ok(V6), Carry())
+    assert result.ipv4 is None
+
+
+async def test_no_carry_without_carry(paths):
+    await run_refresh(paths, ok(V4), ok(V6))
+    result = await run_refresh(paths, fail, ok(V6))
+    assert result.ipv4 is None
+
+
+async def test_carry_both_failing_still_fails(paths):
+    carry = Carry()
+    await run_refresh(paths, ok(V4), ok(V6), carry)
+    with pytest.raises(ProviderError):
+        await run_refresh(paths, fail, fail, carry)
 
 
 # cli
@@ -152,6 +203,18 @@ def test_cli_root_from_config(tmp_path, mock_http):
     result = CliRunner().invoke(app, ["--config", str(config), "refresh"])
     assert result.exit_code == 0, result.output
     assert (tmp_path / "cfgroot" / "std" / "public-ip").exists()
+
+
+def test_daemon_cadence_precedence(tmp_path):
+    c = Context(Paths(tmp_path), Config(public_ip=PublicIpSettings(refresh_cadence=5)))
+    assert setup(c, None).cadence == 5
+    assert setup(c, 1).cadence == 1
+    assert setup(Context(Paths(tmp_path), Config()), None).cadence == 10
+
+
+def test_daemon_negative_cadence_is_usage_error(tmp_path):
+    result = CliRunner().invoke(app, ["--root", str(tmp_path), "daemon", "--refresh-cadence", "-1"])
+    assert result.exit_code == 2
 
 
 @pytest.mark.live

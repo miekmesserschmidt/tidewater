@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sys
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
@@ -11,7 +11,9 @@ from typing import Annotated, Any
 import typer
 
 from tidewater.core import config as config_
+from tidewater.core import daemon as daemon_
 from tidewater.core.config import Config
+from tidewater.core.daemon import Daemon
 from tidewater.core.errors import RefreshError
 from tidewater.core.paths import Paths, resolve_root
 
@@ -65,6 +67,22 @@ def run_async(coro: Coroutine[Any, Any, Any]) -> Any:
         return asyncio.run(coro)
     except RefreshError as e:
         raise fail(str(e)) from None
+
+
+def add_daemon(app: typer.Typer, setup: Callable[[Context, int | None], Daemon]) -> None:
+    """Add `daemon [--refresh-cadence MINUTES]`; `setup` builds the daemon from the
+    context and the cadence given on the command line (None: use the config)."""
+
+    @app.command()
+    def daemon(
+        ctx: typer.Context,
+        refresh_cadence: Annotated[
+            int | None,
+            typer.Option(min=0, help="Minutes between timed refreshes; 0 disables the timer."),
+        ] = None,
+    ) -> None:
+        """Run forever: refresh on start, on the timer, and when the input changes."""
+        asyncio.run(daemon_.serve(setup(ctx.obj, refresh_cadence)))
 
 
 def not_implemented(name: str) -> typer.Typer:
