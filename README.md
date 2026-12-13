@@ -44,6 +44,67 @@ than `~/.local/bin`, edit `ExecStart` in the units.
 Logs: `journalctl --user -u 'tidewater-*'`.
 
 
+Install on NixOS
+----------------
+
+Add the flake as an input and import its module:
+
+```nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.tidewater.url = "github:miekmesserschmidt/tidewater";
+  inputs.tidewater.inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = { nixpkgs, tidewater, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        tidewater.nixosModules.default
+        { services.tidewater.enable = true; }
+      ];
+    };
+  };
+}
+```
+
+After `nixos-rebuild switch`, the commands are on every user's `PATH`, and the
+three daemons run as systemd user services for every user who logs in (or has
+lingering enabled), each with their own `~/.local/state/tidewater`.
+
+The module writes the config to `/etc/xdg/tidewater/config.toml`. Change
+single keys with `settings`; the other keys keep their defaults:
+
+```nix
+services.tidewater.settings = {
+  weather.forecast-days = 3;
+  location.refresh-cadence = 60;
+};
+```
+
+Or use a file of your own instead (not both):
+
+```nix
+services.tidewater.configFile = ./tidewater.toml;           # copied into the store
+services.tidewater.configFile = "/home/me/tidewater.toml";  # linked; edit without a rebuild
+```
+
+A user's own `~/.config/tidewater/config.toml` takes precedence over the one
+in `/etc`. To run only some daemons:
+`services.tidewater.daemons = [ "public-ip" "location" ];`.
+
+Without NixOS, the flake still gives the package and the executables:
+
+```sh
+nix profile install github:miekmesserschmidt/tidewater
+nix run github:miekmesserschmidt/tidewater#tidewater-monitor -- ~/.local/state/tidewater/std/weather/meta
+```
+
+The package also contains the user units, pointing into the store, in
+`lib/systemd/user/`.
+
+For development, `nix develop` gives Python 3.15, uv and ruff.
+
+
 Reading the data
 ----------------
 

@@ -4,97 +4,13 @@ import json
 import os
 import signal
 import subprocess
-import sys
-import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import pytest
+from fake_providers import IP_B, IP_C, Fake
+from support import executable
 
 from tidewater.core.files import is_temp_name
-
-BIN = Path(sys.executable).parent
-FIXTURES = Path(__file__).parent / "fixtures"
-FIXTURE_NOW = 1797163200  # current.time of forecast-amsterdam.json: 2026-12-13T12:00Z
-
-IP_A, IP_B, IP_C = "203.0.113.1", "203.0.113.2", "203.0.113.3"
-PLACES = {
-    IP_A: (-26.2023, 28.0436, "Johannesburg", "ZA", "Africa/Johannesburg"),
-    IP_B: (37.3394, -121.8950, "San Jose", "US", "America/Los_Angeles"),
-    IP_C: (10.0, 10.0, "Elsewhere", "NG", "Africa/Lagos"),
-}
-
-
-def shifted_forecast() -> dict:
-    """The recorded forecast moved by whole days so that now falls inside it."""
-    data = json.loads((FIXTURES / "forecast-amsterdam.json").read_text())
-    shift = (int(time.time()) - FIXTURE_NOW) // 86400 * 86400
-    data["current"]["time"] += shift
-    data["hourly"]["time"] = [t + shift for t in data["hourly"]["time"]]
-    for key in ("time", "sunrise", "sunset"):
-        data["daily"][key] = [t + shift for t in data["daily"][key]]
-    return data
-
-
-class Fake:
-    def __init__(self):
-        self.ip = IP_A
-        self.forecasts = 0
-        self.forecast_started = threading.Event()
-        fake = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *args):
-                pass
-
-            def send(self, status, body):
-                data = json.dumps(body).encode()
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            def do_GET(self):
-                url = urlparse(self.path)
-                query = parse_qs(url.query)
-                if url.path == "/ipv4":
-                    return self.send(200, {"ip": fake.ip})
-                if url.path == "/ipv6":
-                    return self.send(503, {"message": "no ipv6 here"})
-                if url.path.startswith("/ipwhois/"):
-                    ip = url.path.removeprefix("/ipwhois/")
-                    lat, lon, city, cc, tz = PLACES[ip]
-                    return self.send(200, {
-                        "ip": ip, "success": True, "latitude": lat, "longitude": lon,
-                        "city": city, "region": None, "country": None, "country_code": cc,
-                        "timezone": {"id": tz},
-                    })  # fmt: skip
-                if url.path == "/geocode" and query["name"] == ["amsterdam"]:
-                    return self.send(
-                        200, json.loads((FIXTURES / "geocode-amsterdam.json").read_text())
-                    )
-                if url.path == "/forecast":
-                    fake.forecasts += 1
-                    fake.forecast_started.set()
-                    time.sleep(0.2)  # a fetch long enough to be interrupted
-                    return self.send(200, shifted_forecast())
-                self.send(404, {"error": True, "reason": f"unexpected {self.path}"})
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def env(self):
-        return {
-            "TIDEWATER_IPV4_URL": f"{self.base}/ipv4",
-            "TIDEWATER_IPV6_URL": f"{self.base}/ipv6",
-            "TIDEWATER_IPWHOIS_URL": f"{self.base}/ipwhois/",
-            "TIDEWATER_GEOCODE_URL": f"{self.base}/geocode",
-            "TIDEWATER_FORECAST_URL": f"{self.base}/forecast",
-        }
 
 
 @pytest.fixture
@@ -117,7 +33,7 @@ def tidewater(tmp_path):
 
     def run(name, *args):
         result = subprocess.run(
-            [BIN / f"tidewater-{name}", "--root", root, "--config", config, *args],
+            [executable(f"tidewater-{name}"), "--root", root, "--config", config, *args],
             capture_output=True, text=True, timeout=30,
         )  # fmt: skip
         assert result.returncode == 0, result.stderr
@@ -126,7 +42,7 @@ def tidewater(tmp_path):
     def start(name):
         log = open(logs / name, "a")
         procs[name] = subprocess.Popen(
-            [BIN / f"tidewater-{name}", "--root", root, "--config", config, "daemon"],
+            [executable(f"tidewater-{name}"), "--root", root, "--config", config, "daemon"],
             stdout=log, stderr=log,
         )  # fmt: skip
         return procs[name]

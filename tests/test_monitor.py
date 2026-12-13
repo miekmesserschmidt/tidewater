@@ -1,12 +1,11 @@
 import asyncio
 import os
 import subprocess
-import sys
 import time
-from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
+from support import executable
 
 from tidewater.core.daemon import Daemon, Loop
 from tidewater.core.files import point_link, write_json
@@ -273,7 +272,7 @@ async def test_daemon_refreshes_only_when_input_changed(tmp_path):
 
 # tidewater-monitor
 
-MONITOR = Path(sys.executable).parent / "tidewater-monitor"
+MONITOR = executable("tidewater-monitor")
 
 
 def test_monitor_prints_path_per_change(tmp_path):
