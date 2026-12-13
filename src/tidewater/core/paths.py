@@ -94,3 +94,16 @@ class Paths:
     @property
     def color_profile_link(self) -> Path:
         return self.std / "color-profile"
+
+    # calendars
+
+    @property
+    def calendars_dir(self) -> Path:
+        return self.cache / "calendars"
+
+    def calendar_dir(self, name: str) -> Path:
+        return self.calendars_dir / name
+
+    @property
+    def calendars_link(self) -> Path:
+        return self.std / "calendars"

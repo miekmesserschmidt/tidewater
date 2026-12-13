@@ -70,7 +70,7 @@ Add the flake as an input and import its module:
 ```
 
 After `nixos-rebuild switch`, the commands are on every user's `PATH`, and the
-four daemons run as systemd user services for every user who logs in (or has
+five daemons run as systemd user services for every user who logs in (or has
 lingering enabled), each with their own `~/.local/state/tidewater`.
 
 The module writes the config to `/etc/xdg/tidewater/config.toml`. Change
@@ -315,6 +315,66 @@ shades no role names.
 | `age` | when it was computed, UTC (`"2026-12-13T11:04:00Z"`) |
 
 `std/color-profile-name` holds the selected profile: `{"name": …, "age": …}`.
+
+
+Calendars
+---------
+
+`tidewater-calendar` keeps iCalendar (`.ics`) calendars: an http(s) or
+`webcal://` URL — such as the private "secret address" of a Google, Outlook,
+Proton or Fastmail calendar — or a local file.
+
+```sh
+tidewater-calendar set work 'https://calendar.google.com/…/basic.ics' --color '#4285f4'
+tidewater-calendar set home ~/calendars/home.ics
+tidewater-calendar set work --color '#0b8043'   # change only the color
+tidewater-calendar ls                           # URLs shortened: they hold a secret
+tidewater-calendar rm home
+tidewater-calendar refresh [NAME]
+```
+
+`set` fetches nothing; the daemon notices the change and refreshes that
+calendar, and refreshes all of them every 5 minutes. For each calendar,
+`std/calendars/{name}/` holds:
+
+| file | content |
+|---|---|
+| `data` | the definition: `name`, `url` / `url_file` / `path`, `color`, `origin`, `age` |
+| `ics` | the calendar as fetched |
+| `events` | the events from 7 days before today to 60 days after it |
+
+`events` is `{"name", "color", "window_start", "window_end", "events": [...],
+"definition", "age"}`, with each event:
+
+| key | value |
+|---|---|
+| `uid`, `summary`, `location`, `description` | text, or `null` |
+| `all_day` | `true` for an all-day event |
+| `start`, `end` | UTC times (`"2026-12-15T10:00:00Z"`), or local dates (`"2026-12-25"`) when `all_day`; `end` is exclusive |
+| `recurring` | `true` for an occurrence of a recurring event |
+| `status` | `"confirmed"`, `"tentative"`, `"cancelled"` or `null` |
+
+Recurring events are expanded, with their exceptions applied, and the events
+are sorted by start. A failed refresh keeps a calendar's old files.
+
+Calendars can also be declared in `config.toml`; `set` and `rm` refuse those
+names. For a private URL, give `url-file`, a file holding the URL (an agenix
+or sops secret), so the URL stays out of the config and the Nix store:
+
+```toml
+[calendar]
+refresh-cadence = 5            # minutes
+past-days = 7
+future-days = 60
+
+[[calendar.source]]
+name = "work"
+url-file = "/run/agenix/work-calendar-url"    # or url = "https://…", or path = "/…/x.ics"
+color = "#4285f4"
+```
+
+With the NixOS module: `services.tidewater.settings.calendar.source = [ { name
+= "work"; url-file = config.age.secrets.work-calendar.path; } ];`.
 
 
 Development

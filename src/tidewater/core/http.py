@@ -58,3 +58,16 @@ async def get_json(
         return response.json()
     except ValueError:
         raise ProviderError(f"{url}: response is not JSON") from None
+
+
+async def get_bytes(client: httpx.AsyncClient, url: str, label: str) -> bytes:
+    """The body of `url`. Errors name `label`, never the URL: it may hold a secret token."""
+    try:
+        response = await client.get(url, follow_redirects=True)
+    except httpx.TimeoutException:
+        raise ProviderError(f"{label}: timed out") from None
+    except httpx.HTTPError as e:
+        raise ProviderError(f"{label}: {type(e).__name__}") from None
+    if not response.is_success:
+        raise ProviderError(f"{label}: HTTP {response.status_code}")
+    return response.content

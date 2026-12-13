@@ -35,10 +35,29 @@ def shifted_forecast() -> dict:
     return data
 
 
+def calendar(name: str) -> bytes:
+    """An ics around today: a meeting tomorrow at 10:00 UTC and a weekly standup."""
+    today = time.gmtime()
+    stamp = time.strftime("%Y%m%d", today)
+    tomorrow = time.strftime("%Y%m%d", time.gmtime(time.time() + 86400))
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//tidewater fake//EN",
+        "BEGIN:VEVENT", f"UID:meeting-{name}@fake", f"DTSTAMP:{stamp}T000000Z",
+        f"DTSTART:{tomorrow}T100000Z", f"DTEND:{tomorrow}T110000Z",
+        f"SUMMARY:{name} meeting", "END:VEVENT",
+        "BEGIN:VEVENT", f"UID:standup-{name}@fake", f"DTSTAMP:{stamp}T000000Z",
+        f"DTSTART:{stamp}T083000Z", f"DTEND:{stamp}T084500Z", "RRULE:FREQ=WEEKLY;COUNT=12",
+        f"SUMMARY:{name} standup", "END:VEVENT",
+        "END:VCALENDAR",
+    ]  # fmt: skip
+    return ("\r\n".join(lines) + "\r\n").encode()
+
+
 class Fake:
     def __init__(self, port=0):
         self.ip = IP_A
         self.forecasts = 0
+        self.calendars = 0
         self.forecast_started = threading.Event()
         fake = self
 
@@ -73,6 +92,16 @@ class Fake:
                     return self.send(
                         200, json.loads((FIXTURES / "geocode-amsterdam.json").read_text())
                     )
+                if url.path.startswith("/calendars/") and url.path.endswith(".ics"):
+                    fake.calendars += 1
+                    time.sleep(0.2)  # a fetch long enough to be interrupted
+                    body = calendar(url.path.removeprefix("/calendars/").removesuffix(".ics"))
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/calendar")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return None
                 if url.path == "/forecast":
                     fake.forecasts += 1
                     fake.forecast_started.set()

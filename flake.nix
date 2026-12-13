@@ -17,6 +17,10 @@
         "tidewater-location"
         "tidewater-weather"
         "tidewater-monitor"
+        "tidewater-wallpaper"
+        "tidewater-wallpaper-colors"
+        "tidewater-matugen-to-color-schema"
+        "tidewater-calendar"
       ];
     in
     {

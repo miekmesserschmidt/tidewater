@@ -1,20 +1,11 @@
 import hashlib
-import re
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, create_model, model_validator
+from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 
-
-def rrggbb(value: Any) -> str:
-    """`#rrggbb`, stored lower case."""
-    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-        raise ValueError(f"{value!r} is not a color like '#a8c8ff'")
-    return value.lower()
-
-
-Color = Annotated[str, AfterValidator(rrggbb)]
+from tidewater.core.color import Color, rrggbb
 
 
 def _extras_are_colors(model: BaseModel) -> None:

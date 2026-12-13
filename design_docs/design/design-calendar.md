@@ -78,7 +78,8 @@ New dependencies: `icalendar` and `recurring-ical-events` (both in nixpkgs).
 ```python
 class CalendarData(BaseModel):          # data
     name: str
-    url: HttpUrl | None                 # exactly one of url and path
+    url: str | None                     # exactly one of url, url_file and path
+    url_file: str | None                # a file whose content is the URL (not stored)
     path: str | None                    # absolute path of a local .ics file
     color: Color | None                 # "#rrggbb", for consumers to show it in
     origin: Literal["command", "config"]

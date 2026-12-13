@@ -11,6 +11,7 @@ EXECUTABLES = [
     "tidewater-wallpaper",
     "tidewater-wallpaper-colors",
     "tidewater-matugen-to-color-schema",
+    "tidewater-calendar",
 ]
 
 

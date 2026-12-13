@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-13
+
+### Added
+
+- `tidewater-calendar` (`set`, `rm`, `ls`, `refresh`, `daemon`): iCalendar
+  calendars from an http(s)/webcal URL or a local file, kept under
+  `std/calendars/{name}/` as the raw `ics` and as JSON `events` from 7 days
+  back to 60 ahead, recurring events expanded, refreshed every 5 minutes.
+  Calendars can also be declared in `config.toml` (`[[calendar.source]]`),
+  with `url-file` for private URLs. On by default in the NixOS module.
+
+### Changed
+
+- `ruff format` no longer touches `design_docs` (it had been reformatting the
+  Python blocks inside the Markdown).
+
 ## 0.4.0 - 2026-12-13
 
 ### Added

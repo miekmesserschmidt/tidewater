@@ -7,6 +7,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from tidewater.core.color import Color
 from tidewater.core.errors import ConfigError
 
 
@@ -73,12 +74,47 @@ class WallpaperColorsSettings(Section):
         return next((p for p in self.profile if p.name == name), None)
 
 
+class CalendarSourceSettings(Section):
+    """A [[calendar.source]]: exactly one of url, url-file and path."""
+
+    name: str = Field(pattern=r"^[a-z0-9-]+$")
+    url: str | None = Field(None, pattern=r"^https?://")
+    url_file: str | None = None  # a file whose content is the URL (a secret)
+    path: str | None = None  # a local .ics file
+    color: Color | None = None
+
+    @model_validator(mode="after")
+    def one_source(self) -> Self:
+        given = [k for k in ("url", "url-file", "path") if getattr(self, k.replace("-", "_"))]
+        if len(given) != 1:
+            raise ValueError(f"calendar {self.name}: give exactly one of url, url-file, path")
+        return self
+
+
+class CalendarSettings(Section):
+    refresh_cadence: int = Field(5, ge=0)
+    past_days: int = Field(7, ge=0)
+    future_days: int = Field(60, ge=1)
+    source: tuple[CalendarSourceSettings, ...] = ()
+
+    @model_validator(mode="after")
+    def unique_names(self) -> Self:
+        names = [s.name for s in self.source]
+        if duplicates := sorted({n for n in names if names.count(n) > 1}):
+            raise ValueError(f"calendar names must be unique: {', '.join(duplicates)}")
+        return self
+
+    def get(self, name: str) -> CalendarSourceSettings | None:
+        return next((s for s in self.source if s.name == name), None)
+
+
 class Config(Section):
     root: str | None = None
     public_ip: PublicIpSettings = PublicIpSettings()
     location: LocationSettings = LocationSettings()
     weather: WeatherSettings = WeatherSettings()
     wallpaper_colors: WallpaperColorsSettings = WallpaperColorsSettings()
+    calendar: CalendarSettings = CalendarSettings()
 
 
 def find() -> Path | None:

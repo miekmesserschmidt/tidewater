@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from fake_providers import IP_B, IP_C, Fake
+from fake_providers import IP_B, IP_C, Fake, calendar
 from support import executable, png
 
 from tidewater.core.files import is_temp_name
@@ -82,7 +82,7 @@ def check_integrity(root):
     directory holds one complete refresh (one `age`)."""
     for path in root.rglob("*"):
         assert not is_temp_name(path.name), path
-        if path.is_file() and not path.is_symlink():
+        if path.is_file() and not path.is_symlink() and path.name != "ics":
             json.loads(path.read_text())
     for meta in (root / "cache" / "weather").rglob("meta"):
         ages = {json.loads(p.read_text())["age"] for p in meta.parent.rglob("*") if p.is_file()}
@@ -196,4 +196,43 @@ def test_wallpaper_colors_sigterm_kills_computer(tidewater, tmp_path, monkeypatc
     pid = int(pid_file.read_text())
     wait_for(lambda: not Path(f"/proc/{pid}").exists(), timeout=5)
     assert not (root / "cache" / "color-profile-of-wallpaper").exists()
+    check_integrity(root)
+
+
+# calendars
+
+
+def calendar_events(root, name):
+    try:
+        return json.loads((root / "std" / "calendars" / name / "events").read_text())
+    except OSError:
+        return None
+
+
+def test_calendars(fake, tidewater, tmp_path):
+    root = tidewater.root
+    local = tmp_path / "local.ics"
+    local.write_bytes(calendar("local"))
+    tidewater.start("calendar")
+    tidewater("calendar", "set", "work", f"{fake.base}/calendars/work.ics", "--color", "#4285f4")
+    tidewater("calendar", "set", "home", str(local))
+    wait_for(lambda: calendar_events(root, "work") and calendar_events(root, "home"))
+    work = calendar_events(root, "work")
+    assert work["color"] == "#4285f4"
+    assert {"work meeting", "work standup"} <= {e["summary"] for e in work["events"]}
+    assert "local meeting" in {e["summary"] for e in calendar_events(root, "home")["events"]}
+    assert "work\tcommand\t#4285f4\thttp://" in tidewater("calendar", "ls")
+
+    tidewater("calendar", "rm", "home")
+    wait_for(lambda: not (root / "cache" / "calendars" / "home").exists())
+    check_integrity(root)
+
+
+def test_calendar_sigterm_mid_refresh(fake, tidewater):
+    root = tidewater.root
+    tidewater("calendar", "set", "work", f"{fake.base}/calendars/work.ics")
+    proc = tidewater.start("calendar")
+    wait_for(lambda: fake.calendars >= 1)  # the fetch is under way (it takes 0.2 s)
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(5) == 0
     check_integrity(root)

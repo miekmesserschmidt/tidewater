@@ -14,6 +14,7 @@ let
     "location"
     "weather"
     "wallpaper-colors"
+    "calendar"
   ];
   colorsEnabled = lib.elem "wallpaper-colors" cfg.daemons;
 
@@ -88,9 +89,11 @@ in
         "weather"
       ];
       description = ''
-        The daemons to run; all four by default. `wallpaper-colors` waits
+        The daemons to run; all five by default. `wallpaper-colors` waits
         quietly until a user runs `tidewater-wallpaper set`, then keeps their
-        `std/color-profile` in step with the wallpaper.
+        `std/color-profile` in step with the wallpaper. `calendar` does
+        nothing until a calendar is added with `tidewater-calendar set` or
+        `settings.calendar.source`.
       '';
     };
 
@@ -131,6 +134,8 @@ in
       description =
         if unit == "tidewater-wallpaper-colors" then
           "tidewater: keep std/color-profile in step with the wallpaper"
+        else if unit == "tidewater-calendar" then
+          "tidewater: keep std/calendars fresh"
         else
           "tidewater: keep std/${lib.removePrefix "tidewater-" unit} fresh";
       path = lib.optionals (unit == "tidewater-wallpaper-colors") (

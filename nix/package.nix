@@ -26,7 +26,9 @@ python3Packages.buildPythonApplication {
 
   dependencies = with python3Packages; [
     httpx
+    icalendar
     pydantic
+    recurring-ical-events
     typer
     watchfiles
   ];

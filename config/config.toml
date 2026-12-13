@@ -15,6 +15,16 @@ refresh-cadence = 30           # minutes
 forecast-days = 7
 history-days = 7
 
+[calendar]
+refresh-cadence = 5            # minutes
+past-days = 7                  # events from this many days before today
+future-days = 60               # to this many days after it
+# Calendars are added with `tidewater-calendar set NAME URL-OR-PATH`, or here:
+# [[calendar.source]]
+# name = "work"
+# url-file = "/run/agenix/work-calendar-url"   # or url = "https://…", or path = "/…/x.ics"
+# color = "#4285f4"
+
 [[wallpaper-colors.profile]]
 name = "matugen-dark"
 command = ["sh", "-c", "matugen image \"$1\" --dry-run --json hex --source-color-index 0 | tidewater-matugen-to-color-schema --mode dark", "sh", "{image}"]

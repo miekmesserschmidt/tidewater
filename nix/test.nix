@@ -55,6 +55,15 @@ pkgs.testers.runNixOSTest {
         "location"
         "weather"
         "wallpaper-colors"
+        "calendar"
+      ];
+      services.tidewater.settings.calendar.source = [
+        {
+          name = "work";
+          # A private URL, kept out of the config: only the file's path is there.
+          url-file = "${pkgs.writeText "work-calendar-url" "${base}/calendars/vm-secret-token.ics"}";
+          color = "#4285f4";
+        }
       ];
       services.tidewater.settings.wallpaper-colors.profile = [
         {
@@ -113,7 +122,11 @@ pkgs.testers.runNixOSTest {
             "location": {"refresh-cadence": 0},
             "weather": {"refresh-cadence": 5, "forecast-days": 7, "history-days": 7},
             "wallpaper-colors": config(machine)["wallpaper-colors"],
+            "calendar": config(machine)["calendar"],
         }, config(machine)
+        calendar = config(machine)["calendar"]
+        assert (calendar["refresh-cadence"], calendar["past-days"], calendar["future-days"]) == (5, 7, 60)
+        assert [s["name"] for s in calendar["source"]] == ["work"]
         assert [p["name"] for p in config(machine)["wallpaper-colors"]["profile"]] == ["dark"]
 
     with subtest("the chain runs for a user"):
@@ -123,6 +136,18 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(f"test -f {state}/std/weather/meta", timeout=120)
         machine.succeed(f"readlink {state}/std/weather | grep -- -26.20/28.04")
         machine.succeed("su - alice -c 'tidewater-location --help'")
+
+    with subtest("a config calendar with a url-file"):
+        machine.wait_for_unit("tidewater-calendar.service", "alice")
+        machine.wait_until_succeeds(f"test -f {state}/std/calendars/work/events", timeout=60)
+        events = json.loads(machine.succeed(f"cat {state}/std/calendars/work/events"))
+        assert events["color"] == "#4285f4", events["color"]
+        assert "vm-secret-token meeting" in {e["summary"] for e in events["events"]}, events
+        machine.fail("grep -r vm-secret-token /etc/xdg/tidewater")
+        machine.fail(f"grep -r vm-secret-token {state}/cache/calendars/work/data")
+        machine.fail("journalctl -o cat | grep vm-secret-token")
+        listed = machine.succeed("su - alice -c 'tidewater-calendar ls'")
+        assert "url-file" in listed and "vm-secret-token" not in listed, listed
 
     with subtest("a wallpaper gets a color profile"):
         machine.wait_for_unit("tidewater-wallpaper-colors.service", "alice")
