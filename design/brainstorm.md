@@ -1,58 +1,118 @@
-dome-of-the-rock
+dome-of-the-rock (dort)
 =============
 
-dome-of-the-rock is a completely comprehensive daemon that manages all aspects of a desktop environment.
+dort is suite of daemons and tools for keeping appropriate data fresh for consumers. 
 
-dome-of-the-rock has the philosophy that "everything is a file". all data must be json.
+tools
+======
 
-
-cached data is written to an appropriate location in
-{root}/cache/....
-
-... and symlinked in 
-{root}/std/....
-
-from where it is read by consumers who need the data. 
-
-dome-of-the-rock manages two busses. a command bus for passing commands to plugins. and an event bus that plugins can emit to. (data is json lines)
-
-config should be provided to manage which plugins are installed. 
-it should preferably be a plugin name, that is discovered  through a python namespace plugin.
-
-the config should be fully documented.
+# monitor endpoint
+should monitor an endpoint for any changes. changes in the file, or changes in a symlink chain should all trigger a change.
 
 
-plugin interface
-================
+dort-public-ip
+==========
 
-the plugin interface should programmatically specify:
-    spec of all the commands that the plugin accepts, along with arguments + types for each command.
-    spec of all the events that the plugin emits, along with data + types and description of condition for emission.
-    spec of all the events that the plugin listens to and reacts to, along with data + types.
-    spec of the data that it caches and where it caches data in {root}/cache/...
-    spec of points in {root}/std/... is symlinked to the cache, and a description of under what condition.
-    spec of timed, and or regular events that are emitted. (these are usually for plugins that need to perform actions at specific times, or at regular intervals).
+{root}/cache/public-ip # contains a json file {"ipv4" : ...ipv4 ..., "ipv6" : ...., age : timestamp of last refresh} 
 
-an interface should specify if it is a singleton or not. that means that only one plugin implementing the interface may run in a dome-of-the-rock daemon instance. 
+{root}/std/public-ip  # symlink to {root}/cache/public-ip 
 
-an interface should have a name and version.
+command:
+    dort-public-ip refresh
+    
+    refresh the data in {root}/cache/public-ip
 
-all installed plugins that implement a particular named (and versioned) interface  should be probable. 
+daemon:
+    dort-public-ip daemon --refresh-cadence {refresh cadence in minutes}
 
-plugins
-================
-plugins may supply their own interfaces, but there will be a few standard (versioned!) plugin interfaces that dome-of-the-rock will supply.
+    a daemon that runs periodically with the provided refresh cadence (choose a sane default if not provided). can also provide settings toml file.
 
-a plugin must state the interface it implements. 
-a plugin must implement the stated interface exactly.
 
-the interface info that the plugin implements must be probable from dome-of-the-rock.
+dort-location
+==========
 
-a plugin is usually a thin wrapper, that calls out to another application in a subprocess (?).
+devise a schema for location data. use pydantic.
 
-plugins should not block other plugins.
+{root}/cache/location/public-ip/{ip} 
+a json file {"lat" : ...., "lon" : ..., age : timestamp of last refresh} and all other relevant info including timezone
 
-plugins may use pydantic for validation of data.
+{root}/cache/location/manual/{name} 
+a json file {"lat" : ...., "lon" : ..., age : timestamp of last refresh} and all other relevant info including timezone
+
+{root}/std/location-ip  # symlink to {root}/cache/location/public-ip/{current_public_ip} 
+{root}/std/location  # defaults to symlink {root}/std/location-ip
+
+command:
+    dort-location refresh {optional-ip}
+
+    (use {root}/std/location-ip data if no ip is provided.)
+    
+    refresh the data in {root}/cache/location/public-ip-location/{ip}
+    repoint {root}/std/location-ip symlink to {root}/cache/location/public-ip/{ip}
+
+    * 
+
+    dort-location grab county/city
+    
+    manually get location data from fuzzy city name, lat, lon, etc. 
+    
+    update in
+    {root}/cache/location/manual/{country}/{city} 
+
+    *
+
+    dort-location set {name} 
+
+    repoint {root}/std/location to either the ip location or the named country/city.
+    
+
+daemon:
+    dort-location daemon 
+
+    a daemon that monitors the public ip. 
+    and runs dort-location refresh when the public ip changes.
+
+
+dort-weather
+==========
+
+devise a schema for weather data. use pydantic.
+
+{root}/std/weather  # default to symlink to {root}/cache/weather/{lat}/{lon} with lat,lon from {root}/std/location 
+
+
+{root}/cache/weather/{lat}/{lon}/current/temp
+{root}/cache/weather/{lat}/{lon}/current/cloud
+{root}/cache/weather/{lat}/{lon}/current/rain
+{root}/cache/weather/{lat}/{lon}/current/condition_code # standard code for determining icons
+
+
+{root}/cache/weather/{lat}/{lon}/forecast/temp
+{root}/cache/weather/{lat}/{lon}/forecast/cloud
+{root}/cache/weather/{lat}/{lon}/forecast/rain
+
+{root}/cache/weather/{lat}/{lon}/history/temp
+{root}/cache/weather/{lat}/{lon}/history/cloud
+{root}/cache/weather/{lat}/{lon}/history/rain
+
+add other relevant data too
+
+command:
+    dort-weather refresh {optional-lat/lon} --ip {ip} --named {country/city}
+
+    use {root}/std/location  lat/lon by default if no data provided
+    use location determined from the ip if provided
+    use location named location 
+
+    
+daemon:
+    dort-weather daemon  {refresh cadence in minutes}
+
+    monitors {root}/std/location for changes
+
+    calls refresh at provided cadence. should be able to provide config.toml.
+
+
 
 
 
