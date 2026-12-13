@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-13
+
+### Changed
+
+- Requires Python 3.14 instead of 3.15. 3.14 is what nixpkgs builds by
+  default, so the Nix package uses dependencies from the binary cache instead
+  of building them for 3.15.
+
+### Fixed
+
+- The Nix package builds, with the full test suite passing in the build.
+
 ## 0.1.0 - 2026-12-13
 
 The first version: everything in [the design](design_docs/design/design.md).

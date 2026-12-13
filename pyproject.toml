@@ -1,8 +1,8 @@
 [project]
 name = "tidewater"
-version = "0.1.0"
+version = "0.2.0"
 description = "Small daemons that keep weather, location and public ip data fresh in JSON files"
-requires-python = ">=3.15"
+requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [

@@ -14,7 +14,7 @@ The design is in [`design_docs/design/design.md`](design_docs/design/design.md).
 Install
 -------
 
-Requires Python 3.15 and [uv](https://docs.astral.sh/uv/).
+Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv tool install git+https://github.com/miekmesserschmidt/tidewater
@@ -102,7 +102,7 @@ nix run github:miekmesserschmidt/tidewater#tidewater-monitor -- ~/.local/state/t
 The package also contains the user units, pointing into the store, in
 `lib/systemd/user/`.
 
-For development, `nix develop` gives Python 3.15, uv and ruff.
+For development, `nix develop` gives Python 3.14, uv and ruff.
 
 
 Reading the data

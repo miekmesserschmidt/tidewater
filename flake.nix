@@ -21,7 +21,7 @@
     in
     {
       packages = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix { python3Packages = pkgs.python315Packages; };
+        default = pkgs.callPackage ./nix/package.nix { python3Packages = pkgs.python314Packages; };
       });
 
       apps = forAllSystems (
@@ -33,7 +33,7 @@
       );
 
       overlays.default = final: _prev: {
-        tidewater = final.callPackage ./nix/package.nix { python3Packages = final.python315Packages; };
+        tidewater = final.callPackage ./nix/package.nix { python3Packages = final.python314Packages; };
       };
 
       nixosModules.default = import ./nix/module.nix { inherit self; };
@@ -41,12 +41,12 @@
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = [
-            pkgs.python315
+            pkgs.python314
             pkgs.uv
             pkgs.ruff
           ];
           env = {
-            UV_PYTHON = "${pkgs.python315}/bin/python3";
+            UV_PYTHON = "${pkgs.python314}/bin/python3";
             UV_PYTHON_DOWNLOADS = "never";
           };
         };

@@ -24,8 +24,8 @@ files), but weather is easier to try out once location exists.
 Conventions for all phases
 --------------------------
 
-- Python 3.15 (the latest stable release; `requires-python = ">=3.15"`, and
-  `.python-version` pins `3.15` for uv), `pyproject.toml` with hatchling as build backend,
+- Python 3.14 (what nixpkgs builds by default; `requires-python = ">=3.14"`, and
+  `.python-version` pins `3.14` for uv), `pyproject.toml` with hatchling as build backend,
   `src/tidewater/` layout as in §3.5. `uv` manages the environment and the
   lock file: `uv run pytest` for development, `uv tool install .` for users.
 - Runtime dependencies: `pydantic` v2, `httpx`, `watchfiles`, `typer`. Nothing else.
@@ -444,10 +444,10 @@ would see different settings.
 
 ## Work
 
-1. `flake.nix` at the repository root. Inputs: `nixpkgs` (unstable, for
-   `python315`). The outputs below are provided for `x86_64-linux` and
+1. `flake.nix` at the repository root. Inputs: `nixpkgs` (unstable).
+   The outputs below are provided for `x86_64-linux` and
    `aarch64-linux`.
-   - `packages.default`: `python315Packages.buildPythonApplication` with
+   - `packages.default`: `python314Packages.buildPythonApplication` with
      `pyproject = true`, `hatchling` as build system, dependencies from
      nixpkgs (`pydantic`, `httpx`, `watchfiles`, `typer`). The unit tests run
      in `checkPhase` (`pytestCheckHook`, `live` marker excluded), so a
@@ -457,7 +457,7 @@ would see different settings.
    - `apps`: one per executable, so `nix run .#tidewater-monitor -- …` works.
    - `overlays.default`: adds `tidewater` to `pkgs`.
    - `nixosModules.default`: the module below.
-   - `devShells.default`: `python315`, `uv`, `ruff`. `uv` keeps working as
+   - `devShells.default`: `python314`, `uv`, `ruff`. `uv` keeps working as
      the development tool from phase 1. Nix only builds the release package.
    - `checks`: the package build and the VM test from step 4.
 2. The module: `services.tidewater`.
