@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to tidewater are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Unreleased
+
+## 0.1.0 - 2026-12-13
+
+The first version: everything in [the design](design_docs/design/design.md).
+
+### Added
+
+- `tidewater-public-ip`: keeps `std/public-ip` (IPv4 and IPv6, from ipify)
+  fresh. When one address family fails a lookup, the daemon keeps the previous
+  address for two failures before writing `null`.
+- `tidewater-location`: keeps `std/location` fresh from the public ip
+  (ipwho.is). `grab` fetches a place by name (Open-Meteo geocoding) or by
+  coordinates; `set` switches `std/location` between the public-ip location and
+  a grabbed place. A manual choice survives ip changes.
+- `tidewater-weather`: keeps `std/weather` fresh from Open-Meteo for the place
+  in `std/location`: current values, an hourly forecast and history, and one
+  value per local day, each quantity in its own file, `meta` written last.
+  `refresh` also takes coordinates, `--ip` or `--named` to fill the cache for
+  another place.
+- `tidewater-monitor PATH`: prints `PATH` once per change of a file, a
+  directory or a symlink chain, also one that does not exist yet.
+- `daemon` command for all three: refreshes on start, on a timer
+  (`--refresh-cadence`), and when its upstream's input changes. Retries every
+  minute after a failure; stops cleanly on SIGTERM/SIGINT, never between the
+  files of one refresh.
+- Settings in `config.toml` (`~/.config/tidewater/`, then `$XDG_CONFIG_DIRS`);
+  unknown keys are an error.
+- systemd user units in `systemd/`.
+- Nix flake: package, apps, overlay, dev shell, and a NixOS module
+  (`services.tidewater`) that writes `/etc/xdg/tidewater/config.toml` from
+  `settings` or `configFile` and runs the daemons as user services.
+- MIT license.
+
+### Known issues
+
+- The Nix package does not build yet: nixpkgs' Python 3.15 build of
+  `exceptiongroup`, a dependency of httpx, fails one of its own tests.
