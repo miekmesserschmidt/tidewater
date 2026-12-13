@@ -40,9 +40,27 @@ class ColorProfileSettings(Section):
     timeout: float = Field(60, gt=0)  # seconds
 
 
+def _matugen(mode: str) -> ColorProfileSettings:
+    return ColorProfileSettings(
+        name=f"matugen-{mode}",
+        command=(
+            "sh",
+            "-c",
+            'matugen image "$1" --dry-run --json hex --source-color-index 0'
+            f" | tidewater-matugen-to-color-schema --mode {mode}",
+            "sh",
+            "{image}",
+        ),
+    )
+
+
+# Used when a config has no [[wallpaper-colors.profile]]; `profile = []` turns them off.
+DEFAULT_PROFILES = (_matugen("dark"), _matugen("light"))
+
+
 class WallpaperColorsSettings(Section):
     refresh_cadence: int = Field(0, ge=0)
-    profile: tuple[ColorProfileSettings, ...] = ()
+    profile: tuple[ColorProfileSettings, ...] = DEFAULT_PROFILES
 
     @model_validator(mode="after")
     def unique_names(self) -> Self:

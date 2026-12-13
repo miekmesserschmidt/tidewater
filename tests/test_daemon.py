@@ -192,3 +192,46 @@ async def test_sigint_stops_cleanly():
     os.kill(os.getpid(), signal.SIGINT)
     await asyncio.wait_for(task, 1)
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+async def test_missing_input_waits_without_retrying(start, caplog):
+    """A missing input is logged once and waited for: the watch triggers, not a timer."""
+    from tidewater.core.errors import InputMissingError
+
+    caplog.set_level("INFO")
+    clock = Clock()
+    calls = []
+    missing = True
+
+    async def refresh():
+        calls.append(clock.now)
+        if missing:
+            raise InputMissingError("no wallpaper")
+
+    loop = await start(refresh, 0, clock)
+    await clock.advance(3600)
+    assert calls == [0]  # no retry every minute
+    loop.trigger()  # the watch saw a change, but the input is still missing
+    await settle()
+    assert calls == [0, 3600]
+    assert caplog.text.count("waiting: no wallpaper") == 1
+    assert "refresh failed" not in caplog.text
+    missing = False
+    loop.trigger()
+    await settle()
+    assert len(calls) == 3
+
+
+async def test_missing_input_keeps_the_cadence(start):
+    from tidewater.core.errors import InputMissingError
+
+    clock = Clock()
+    calls = []
+
+    async def refresh():
+        calls.append(clock.now)
+        raise InputMissingError("no std/location")
+
+    await start(refresh, 30, clock)
+    await clock.advance(65 * 60)
+    assert calls == [0, 1800, 3600]

@@ -1,0 +1,26 @@
+# tidewater settings. Every key is optional; these are the defaults the NixOS
+# module installs to /etc/xdg/tidewater/config.toml. A user's own
+# ~/.config/tidewater/config.toml takes precedence over it.
+
+# root = "~/.local/state/tidewater"
+
+[public-ip]
+refresh-cadence = 10           # minutes
+
+[location]
+refresh-cadence = 0            # minutes; 0 = only when the public ip changes
+
+[weather]
+refresh-cadence = 30           # minutes
+forecast-days = 7
+history-days = 7
+
+[[wallpaper-colors.profile]]
+name = "matugen-dark"
+command = ["sh", "-c", "matugen image \"$1\" --dry-run --json hex --source-color-index 0 | tidewater-matugen-to-color-schema --mode dark", "sh", "{image}"]
+active = true
+
+[[wallpaper-colors.profile]]
+name = "matugen-light"
+command = ["sh", "-c", "matugen image \"$1\" --dry-run --json hex --source-color-index 0 | tidewater-matugen-to-color-schema --mode light", "sh", "{image}"]
+active = true

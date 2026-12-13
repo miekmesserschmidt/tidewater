@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <title>tidewater wallpaper</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06162b"/>
+      <stop offset="0.6" stop-color="#0b2545"/>
+      <stop offset="1" stop-color="#13315c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.38" r="0.45">
+      <stop offset="0" stop-color="#f4b942" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#f4b942" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#night)"/>
+  <rect width="3840" height="2160" fill="url(#glow)"/>
+
+  <!-- The logo's three waves, across the whole width. -->
+  <path fill="#8ecae6" fill-opacity="0.35" d="M0 1640 C 320 1560, 640 1560, 960 1640 S 1600 1720, 1920 1640 S 2560 1560, 2880 1640 S 3520 1720, 3840 1640 V 2160 H 0 Z"/>
+  <path fill="#219ebc" fill-opacity="0.55" d="M0 1780 C 360 1700, 720 1700, 1080 1780 S 1800 1860, 2160 1780 S 2880 1700, 3240 1780 S 3640 1840, 3840 1800 V 2160 H 0 Z"/>
+  <path fill="#0f5f7a" d="M0 1930 C 400 1860, 800 1860, 1200 1930 S 2000 2000, 2400 1930 S 3200 1860, 3840 1920 V 2160 H 0 Z"/>
+
+  <svg x="1560" y="520" width="720" height="720" viewBox="0 0 512 512">
+  
+  <defs>
+    <linearGradient id="logo-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2545"/>
+      <stop offset="1" stop-color="#13315c"/>
+    </linearGradient>
+    <radialGradient id="logo-sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe8a3"/>
+      <stop offset="1" stop-color="#f4b942"/>
+    </radialGradient>
+    <clipPath id="logo-disc">
+      <circle cx="256" cy="256" r="232"/>
+    </clipPath>
+  </defs>
+
+  <circle cx="256" cy="256" r="232" fill="url(#logo-sky)"/>
+  <g clip-path="url(#logo-disc)">
+    <circle cx="256" cy="226" r="78" fill="url(#logo-sun)"/>
+    <!-- Three waves, back to front: the data rising and refreshing. -->
+    <path fill="#8ecae6" d="M-40 286 C 20 256, 80 256, 140 286 S 260 316, 320 286 S 440 256, 552 286 V 560 H -40 Z"/>
+    <path fill="#219ebc" d="M-40 336 C 30 304, 100 304, 170 336 S 310 368, 380 336 S 500 304, 552 330 V 560 H -40 Z"/>
+    <path fill="#0f5f7a" d="M-40 388 C 40 356, 110 356, 190 388 S 340 420, 420 388 S 520 360, 552 380 V 560 H -40 Z"/>
+  </g>
+  <circle cx="256" cy="256" r="232" fill="none" stroke="#8ecae6" stroke-width="12"/>
+</svg>
+
+  <text x="1920" y="1430" text-anchor="middle"
+        font-family="DejaVu Sans, Inter, Helvetica, Arial, sans-serif" font-size="150"
+        font-weight="300" letter-spacing="30" fill="#8ecae6">tidewater</text>
+</svg>

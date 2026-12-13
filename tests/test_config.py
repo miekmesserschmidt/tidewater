@@ -108,8 +108,24 @@ def test_wallpaper_colors(tmp_path):
 
 
 def test_wallpaper_colors_default():
-    assert load().wallpaper_colors.profile == ()
+    """Without [[wallpaper-colors.profile]], the two matugen profiles of config/config.toml."""
+    from pathlib import Path
+
     assert load().wallpaper_colors.refresh_cadence == 0
+    assert [p.name for p in load().wallpaper_colors.profile] == ["matugen-dark", "matugen-light"]
+    shipped = load(Path(__file__).parent.parent / "config" / "config.toml")
+    assert load().wallpaper_colors.profile == shipped.wallpaper_colors.profile
+
+
+def test_wallpaper_colors_off(tmp_path):
+    config = load(write(tmp_path / "c.toml", "[wallpaper-colors]\nprofile = []\n"))
+    assert config.wallpaper_colors.profile == ()
+
+
+def test_user_config_keeps_default_profiles(tmp_path):
+    """A config of one's own that does not mention profiles keeps the defaults."""
+    config = load(write(tmp_path / "c.toml", "[weather]\nforecast-days = 3\n"))
+    assert [p.name for p in config.wallpaper_colors.profile] == ["matugen-dark", "matugen-light"]
 
 
 @pytest.mark.parametrize(
@@ -133,3 +149,21 @@ def test_wallpaper_colors_duplicate_names(tmp_path):
     text = '[[wallpaper-colors.profile]]\nname = "a"\ncommand = ["x"]\n' * 2
     with pytest.raises(ConfigError, match="unique"):
         load(write(tmp_path / "c.toml", text))
+
+
+def test_shipped_default_config():
+    """config/config.toml, which the NixOS module installs to /etc."""
+    from pathlib import Path
+
+    config = load(Path(__file__).parent.parent / "config" / "config.toml")
+    assert config.public_ip.refresh_cadence == 10
+    assert config.location.refresh_cadence == 0
+    assert (config.weather.refresh_cadence, config.weather.forecast_days) == (30, 7)
+    assert config.weather.history_days == 7
+    assert config.root is None
+    profiles = config.wallpaper_colors.profile
+    assert [(p.name, p.active) for p in profiles] == [
+        ("matugen-dark", True),
+        ("matugen-light", True),
+    ]
+    assert all("tidewater-matugen-to-color-schema" in p.command[2] for p in profiles)

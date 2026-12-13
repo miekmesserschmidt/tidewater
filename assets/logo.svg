@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>tidewater</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2545"/>
+      <stop offset="1" stop-color="#13315c"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe8a3"/>
+      <stop offset="1" stop-color="#f4b942"/>
+    </radialGradient>
+    <clipPath id="disc">
+      <circle cx="256" cy="256" r="232"/>
+    </clipPath>
+  </defs>
+
+  <circle cx="256" cy="256" r="232" fill="url(#sky)"/>
+  <g clip-path="url(#disc)">
+    <circle cx="256" cy="226" r="78" fill="url(#sun)"/>
+    <!-- Three waves, back to front: the data rising and refreshing. -->
+    <path fill="#8ecae6" d="M-40 286 C 20 256, 80 256, 140 286 S 260 316, 320 286 S 440 256, 552 286 V 560 H -40 Z"/>
+    <path fill="#219ebc" d="M-40 336 C 30 304, 100 304, 170 336 S 310 368, 380 336 S 500 304, 552 330 V 560 H -40 Z"/>
+    <path fill="#0f5f7a" d="M-40 388 C 40 356, 110 356, 190 388 S 340 420, 420 388 S 520 360, 552 380 V 560 H -40 Z"/>
+  </g>
+  <circle cx="256" cy="256" r="232" fill="none" stroke="#8ecae6" stroke-width="12"/>
+</svg>

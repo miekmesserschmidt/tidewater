@@ -9,31 +9,28 @@
 let
   cfg = config.services.tidewater;
   toml = pkgs.formats.toml { };
-  # Run by default; "wallpaper-colors" needs configured profiles, so it is opt-in.
-  defaultDaemons = [
+  daemons = [
     "public-ip"
     "location"
     "weather"
+    "wallpaper-colors"
   ];
-  daemons = defaultDaemons ++ [ "wallpaper-colors" ];
   colorsEnabled = lib.elem "wallpaper-colors" cfg.daemons;
 
-  # The defaults of design §3.3. No `root`: each user keeps ~/.local/state/tidewater.
-  defaults = {
-    public-ip.refresh-cadence = 10;
-    location.refresh-cadence = 0;
-    weather = {
-      refresh-cadence = 30;
-      forecast-days = 7;
-      history-days = 7;
-    };
-  };
+  # The shipped defaults (config/config.toml), installed as they are when
+  # nothing is set, and the base that `settings` is merged over otherwise.
+  # No `root`: each user keeps ~/.local/state/tidewater.
+  defaultConfig = ../config/config.toml;
+  defaults = lib.importTOML defaultConfig;
+  merged = lib.recursiveUpdate defaults cfg.settings;
 
   configFile =
     if cfg.configFile != null then
       cfg.configFile
+    else if cfg.settings == { } then
+      defaultConfig
     else
-      toml.generate "tidewater-config.toml" (lib.recursiveUpdate defaults cfg.settings);
+      toml.generate "tidewater-config.toml" merged;
 in
 {
   options.services.tidewater = {
@@ -57,18 +54,13 @@ in
       '';
       description = ''
         Settings written to `/etc/xdg/tidewater/config.toml`, merged key by key
-        over the defaults:
-
-        ```toml
-        [public-ip]
-        refresh-cadence = 10
-        [location]
-        refresh-cadence = 0
-        [weather]
-        refresh-cadence = 30
-        forecast-days = 7
-        history-days = 7
-        ```
+        over the shipped defaults in `config/config.toml` of the tidewater
+        repository: refresh every 10 (public ip) and 30 (weather) minutes,
+        location only when the public ip changes, 7 days of forecast and
+        history, and two matugen color profiles, `matugen-dark` and
+        `matugen-light`. A list (such as `wallpaper-colors.profile`) replaces
+        the default list as a whole. With nothing set, that file is installed
+        as it is, comments included.
 
         The keys are checked when a daemon starts; an unknown key makes the
         unit fail with the reason in the journal.
@@ -89,26 +81,27 @@ in
 
     daemons = lib.mkOption {
       type = lib.types.listOf (lib.types.enum daemons);
-      default = defaultDaemons;
+      default = daemons;
       example = [
         "public-ip"
         "location"
         "weather"
-        "wallpaper-colors"
       ];
       description = ''
-        The daemons to run. `wallpaper-colors` is not run by default: it needs
-        at least one `[[wallpaper-colors.profile]]` in the settings.
+        The daemons to run; all four by default. `wallpaper-colors` waits
+        quietly until a user runs `tidewater-wallpaper set`, then keeps their
+        `std/color-profile` in step with the wallpaper.
       '';
     };
 
     wallpaperColors.path = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
-      example = lib.literalExpression "[ pkgs.matugen ]";
+      example = lib.literalExpression "[ pkgs.imagemagick ]";
       description = ''
         Packages on the `PATH` of the wallpaper-colors daemon, for the commands
-        of the color profiles (tidewater, `sh` and coreutils are always there).
+        of the color profiles. tidewater, matugen, `sh` and coreutils are
+        always there.
       '';
     };
   };
@@ -121,12 +114,14 @@ in
       }
       {
         assertion =
-          !colorsEnabled || cfg.configFile != null || (cfg.settings.wallpaper-colors.profile or [ ]) != [ ];
+          !colorsEnabled || cfg.configFile != null || (merged.wallpaper-colors.profile or [ ]) != [ ];
         message = "services.tidewater: the wallpaper-colors daemon needs at least one settings.wallpaper-colors.profile.";
       }
     ];
 
     environment.systemPackages = [ cfg.package ];
+    # The shipped config, logo and wallpaper, under /run/current-system/sw/share/tidewater.
+    environment.pathsToLink = [ "/share/tidewater" ];
 
     # Found through $XDG_CONFIG_DIRS by the daemons and by commands run by hand
     # alike; a user's own ~/.config/tidewater/config.toml still comes first.

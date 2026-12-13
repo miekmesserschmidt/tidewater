@@ -10,6 +10,14 @@ class ProviderError(RefreshError):
     pass
 
 
+class InputMissingError(RefreshError):
+    """A daemon's input does not exist yet (no wallpaper, no std/location).
+
+    The daemon does not retry on a timer: its watch refreshes once the input
+    appears.
+    """
+
+
 class MissingFileError(RefreshError):
     pass
 

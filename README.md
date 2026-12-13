@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="tidewater" width="160"></p>
+
 tidewater
 =========
 
@@ -68,7 +70,7 @@ Add the flake as an input and import its module:
 ```
 
 After `nixos-rebuild switch`, the commands are on every user's `PATH`, and the
-three daemons run as systemd user services for every user who logs in (or has
+four daemons run as systemd user services for every user who logs in (or has
 lingering enabled), each with their own `~/.local/state/tidewater`.
 
 The module writes the config to `/etc/xdg/tidewater/config.toml`. Change
@@ -92,20 +94,13 @@ A user's own `~/.config/tidewater/config.toml` takes precedence over the one
 in `/etc`. To run only some daemons:
 `services.tidewater.daemons = [ "public-ip" "location" ];`.
 
-The wallpaper-colors daemon is opt-in, and needs at least one profile (see
-[Wallpaper and colors](#wallpaper-and-colors)) plus the tools its commands use (tidewater's own commands are always there):
+The default config (below) comes with two color profiles, `matugen-dark`
+and `matugen-light`; the packaged commands find matugen by themselves. The
+wallpaper-colors daemon waits quietly until a user sets a wallpaper, for
+example the one that comes with tidewater:
 
-```nix
-services.tidewater = {
-  daemons = [ "public-ip" "location" "weather" "wallpaper-colors" ];
-  wallpaperColors.path = [ pkgs.matugen ];
-  settings.wallpaper-colors.profile = [
-    {
-      name = "matugen-dark";
-      command = [ "sh" "-c" "matugen image \"$1\" --dry-run --json hex --source-color-index 0 | tidewater-matugen-to-color-schema --mode dark" "sh" "{image}" ];
-    }
-  ];
-};
+```sh
+tidewater-wallpaper set /run/current-system/sw/share/tidewater/wallpaper.png
 ```
 
 Without NixOS, the flake still gives the package and the executables:
@@ -183,8 +178,12 @@ Settings
 --------
 
 `~/.config/tidewater/config.toml` (then `$XDG_CONFIG_DIRS`, e.g.
-`/etc/xdg/tidewater/config.toml`). Every key is optional; these are the
-defaults:
+`/etc/xdg/tidewater/config.toml`). Every key is optional, and a file replaces
+the defaults only for the keys it sets: a config that does not mention
+`[[wallpaper-colors.profile]]` keeps the two default matugen profiles
+(`[wallpaper-colors]` with `profile = []` turns them off).
+[`config/config.toml`](config/config.toml) spells out every default, and is
+what the NixOS module installs to `/etc`.
 
 ```toml
 # root = "~/.local/state/tidewater"

@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 
 from tidewater.core import http
-from tidewater.core.errors import MissingFileError, RefreshError
+from tidewater.core.errors import InputMissingError, MissingFileError, RefreshError
 from tidewater.core.files import now, point_link, read_json, write_json
 from tidewater.core.paths import Paths
 from tidewater.location import provider
@@ -17,7 +17,7 @@ def current_ip(paths: Paths) -> str:
     try:
         public = read_json(paths.public_ip_link, PublicIp)
     except MissingFileError:
-        raise RefreshError(
+        raise InputMissingError(
             f"{paths.public_ip_link} does not exist; run tidewater-public-ip refresh"
         ) from None
     ip = public.ipv4 or public.ipv6

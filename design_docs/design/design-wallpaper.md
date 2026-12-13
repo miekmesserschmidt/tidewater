@@ -298,7 +298,8 @@ Input changed: `{image}/{selected}` of the current wallpaper and selection
 differs from the one `std/color-profile-of-wallpaper` points at. Checking it
 hashes the wallpaper, which takes milliseconds for an image of a few MB.
 
-A missing `std/wallpaper` is waited for (§3.2 step 5). Changing the settings
+A missing `std/wallpaper` is waited for (§3.2 step 5): logged once, with no
+retry every minute. Changing the settings
 (a profile's command) takes effect on the next refresh: restart the daemon, or
 run `refresh --force`.
 
@@ -326,8 +327,10 @@ the roles and palette tones of one mode (default: the mode matugen ran in),
 validated. It exits 1 with the reason on stderr when the input is not matugen
 output or lacks a required role or tone.
 
-Profile names must be unique. No profile is configured by default; `refresh`
-then fails with "no color profiles configured".
+Profile names must be unique. Without `[[wallpaper-colors.profile]]` the two
+matugen profiles above are used (both active; `matugen-dark` is then the
+selected one by default). `profile = []` turns them off; `refresh` then fails
+with "no color profiles configured".
 
 
 4. Decisions to review

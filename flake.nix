@@ -44,6 +44,7 @@
             pkgs.python314
             pkgs.uv
             pkgs.ruff
+            pkgs.matugen
           ];
           env = {
             UV_PYTHON = "${pkgs.python314}/bin/python3";
@@ -84,11 +85,24 @@
                 services.tidewater = {
                   enable = true;
                   daemons = [ "wallpaper-colors" ];
+                  settings.wallpaper-colors.profile = [ ];
                 };
               }
             ];
           };
           noProfileFailed = lib.filter (a: !a.assertion) noProfile.config.assertions;
+          # With nothing set, /etc gets the shipped config/config.toml as it is.
+          plain = lib.nixosSystem {
+            inherit system;
+            modules = [
+              self.nixosModules.default
+              {
+                boot.isContainer = true;
+                system.stateVersion = "26.05";
+                services.tidewater.enable = true;
+              }
+            ];
+          };
         in
         {
           package = self.packages.${system}.default;
@@ -99,6 +113,9 @@
           colors-without-profile =
             assert lib.any (a: lib.hasInfix "wallpaper-colors daemon needs" a.message) noProfileFailed;
             pkgs.runCommand "tidewater-colors-without-profile" { } "touch $out";
+          default-config =
+            assert plain.config.environment.etc."xdg/tidewater/config.toml".source == ./config/config.toml;
+            pkgs.runCommand "tidewater-default-config" { } "touch $out";
         }
       );
     };

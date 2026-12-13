@@ -12,9 +12,9 @@ import signal
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from tidewater.core.errors import RefreshError
+from tidewater.core.errors import InputMissingError, RefreshError
 from tidewater.core.monitor import watch
 
 RETRY = 60.0
@@ -32,10 +32,15 @@ class Daemon:
     input_changed: Callable[[], bool] | None = None
 
 
-async def _attempt(refresh: Callable[[], Awaitable[object]]) -> bool:
+type Outcome = Literal["done", "failed", "waiting"]
+
+
+async def _attempt(refresh: Callable[[], Awaitable[object]]) -> Outcome:
     try:
         await refresh()
     except asyncio.CancelledError:
+        raise
+    except InputMissingError:
         raise
     except Exception as e:
         # A RefreshError has a reason meant for humans; anything else is a bug.
@@ -43,8 +48,8 @@ async def _attempt(refresh: Callable[[], Awaitable[object]]) -> bool:
             log.error("refresh failed: %s; retrying in 1 minute", e)
         else:
             log.exception("refresh failed; retrying in 1 minute")
-        return False
-    return True
+        return "failed"
+    return "done"
 
 
 class Loop:
@@ -58,6 +63,7 @@ class Loop:
         self.daemon = daemon
         self.sleep = sleep
         self.wanted = asyncio.Event()
+        self.waiting_for: str | None = None  # the missing input last logged
 
     def trigger(self) -> None:
         self.wanted.set()
@@ -92,10 +98,19 @@ class Loop:
                 if timer is not None:
                     timer.cancel()
                     timer = None
-                if await _attempt(self.daemon.refresh):
-                    delay = self.daemon.cadence * 60.0 if self.daemon.cadence else None
-                else:
+                try:
+                    outcome = await _attempt(self.daemon.refresh)
+                    self.waiting_for = None
+                except InputMissingError as e:
+                    # Logged once; the watch refreshes when the input appears.
+                    if str(e) != self.waiting_for:
+                        log.info("waiting: %s", e)
+                        self.waiting_for = str(e)
+                    outcome = "waiting"
+                if outcome == "failed":
                     delay = RETRY
+                else:
+                    delay = self.daemon.cadence * 60.0 if self.daemon.cadence else None
                 if delay is not None:
                     timer = asyncio.create_task(self._after(delay))
         finally:

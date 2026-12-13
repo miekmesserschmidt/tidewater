@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-13
+
+### Added
+
+- A logo (`assets/logo.svg`) and a wallpaper made from it
+  (`assets/wallpaper.png`, 3840×2160, from `assets/wallpaper.svg`).
+- `config/config.toml`: the default settings, with two matugen color profiles,
+  `matugen-dark` and `matugen-light`. The NixOS module installs it to
+  `/etc/xdg/tidewater/config.toml` when nothing is set, and merges `settings`
+  over it otherwise.
+- The Nix package finds matugen and `tidewater-matugen-to-color-schema` on its
+  own (appended to `PATH`), and installs the config, the logo and the
+  wallpaper under `share/tidewater/`. The dev shell has matugen.
+
+### Changed
+
+- The two matugen profiles are the built-in default: a config without
+  `[[wallpaper-colors.profile]]` (such as a user's own) keeps them;
+  `profile = []` turns them off.
+- The NixOS module runs all four daemons by default, wallpaper-colors
+  included: `services.tidewater.enable = true` is a complete install.
+- A daemon whose input does not exist yet (no wallpaper, no `std/location`,
+  no `std/public-ip`) logs that once and waits for its watch, instead of
+  logging a failed refresh every minute.
+
 ## 0.3.0 - 2026-12-13
 
 ### Added

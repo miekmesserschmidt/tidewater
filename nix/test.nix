@@ -84,6 +84,11 @@ pkgs.testers.runNixOSTest {
       '';
     };
 
+    # The default install: `services.tidewater.enable = true` and nothing else.
+    plain = {
+      imports = [ common ];
+    };
+
     # A key the daemons do not know.
     bad = {
       imports = [ common ];
@@ -121,6 +126,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a wallpaper gets a color profile"):
         machine.wait_for_unit("tidewater-wallpaper-colors.service", "alice")
+        machine.succeed("test -f /run/current-system/sw/share/tidewater/wallpaper.png")
+        machine.succeed("test -f /run/current-system/sw/share/tidewater/config.toml")
         machine.succeed("su - alice -c '${makePng} /home/alice/blue.png'")
         machine.succeed("su - alice -c 'tidewater-wallpaper set /home/alice/blue.png'")
         machine.wait_until_succeeds(f"test -f {state}/std/color-profile", timeout=60)
@@ -128,6 +135,19 @@ pkgs.testers.runNixOSTest {
         assert profile["name"] == "dark" and profile["mode"] == "dark", profile
         assert "error-0" in profile["palettes"], profile["palettes"]
         assert profile["wallpaper"] == "/home/alice/blue.png", profile
+
+    with subtest("the shipped matugen profiles run with the packaged command"):
+        shipped = "${self.packages.${pkgs.stdenv.hostPlatform.system}.default}/share/tidewater/config.toml"
+        for mode in ["dark", "light"]:
+            machine.succeed(
+                f"su - alice -c 'tidewater-wallpaper-colors --config {shipped} refresh "
+                f"--image /home/alice/blue.png --profile matugen-{mode}'"
+            )
+            stored = machine.succeed(
+                f"find {state}/cache/color-profile-of-wallpaper -path '*/matugen-{mode}' -type f"
+            ).strip()
+            profile = json.loads(machine.succeed(f"cat {stored}"))
+            assert profile["mode"] == mode and len(profile["palettes"]) >= 78, profile["mode"]
 
     with subtest("a rebuild with new settings restarts the daemons"):
         def pid():
@@ -139,6 +159,26 @@ pkgs.testers.runNixOSTest {
         machine.succeed("/run/current-system/specialisation/changed/bin/switch-to-configuration test")
         machine.wait_until_succeeds(f"test $(su - alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user show -p MainPID --value tidewater-weather') != {before}", timeout=30)
         assert config(machine)["weather"]["refresh-cadence"] == 6
+
+    with subtest("the default install: shipped config, matugen profiles, quiet until a wallpaper"):
+        plain.wait_for_unit("multi-user.target")
+        plain.succeed("cmp /etc/xdg/tidewater/config.toml ${../config/config.toml}")
+        plain.wait_for_unit("tidewater-wallpaper-colors.service", "alice")
+        plain.wait_until_succeeds(
+            "journalctl _UID=$(id -u alice) _SYSTEMD_USER_UNIT=tidewater-wallpaper-colors.service -o cat "
+            "| grep 'waiting: no wallpaper'",
+            timeout=60,
+        )
+        plain.succeed("su - alice -c 'tidewater-wallpaper set /run/current-system/sw/share/tidewater/wallpaper.png'")
+        plain.wait_until_succeeds(f"test -f {state}/std/color-profile", timeout=120)
+        profile = json.loads(plain.succeed(f"cat {state}/std/color-profile"))
+        assert profile["name"] == "matugen-dark" and profile["mode"] == "dark", profile["name"]
+        plain.succeed(f"test $(find {state}/cache/color-profile-of-wallpaper -type f | wc -l) = 2")
+        journal = plain.succeed(
+            "journalctl _UID=$(id -u alice) _SYSTEMD_USER_UNIT=tidewater-wallpaper-colors.service -o cat"
+        )
+        assert "refresh failed" not in journal, journal
+        assert journal.count("waiting: no wallpaper") == 1, journal
 
     with subtest("configFile replaces the settings"):
         custom.wait_for_unit("multi-user.target")

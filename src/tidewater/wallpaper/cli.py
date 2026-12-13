@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from tidewater.core.cli import Context, fail, make_app
-from tidewater.core.errors import RefreshError
+from tidewater.core.errors import InputMissingError, RefreshError
 from tidewater.core.files import point_link_absolute
 from tidewater.core.paths import Paths
 
@@ -30,9 +30,9 @@ def current_wallpaper(paths: Paths) -> Path:
     try:
         target = Path(os.readlink(paths.wallpaper_link))
     except OSError:
-        raise RefreshError("no wallpaper; run tidewater-wallpaper set IMAGE") from None
+        raise InputMissingError("no wallpaper; run tidewater-wallpaper set IMAGE") from None
     if not target.is_file():
-        raise RefreshError(f"the wallpaper {target} does not exist anymore")
+        raise InputMissingError(f"the wallpaper {target} does not exist anymore")
     return target
 
 

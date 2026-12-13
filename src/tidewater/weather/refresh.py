@@ -5,7 +5,7 @@ import httpx
 
 from tidewater.core import http
 from tidewater.core.config import WeatherSettings
-from tidewater.core.errors import MissingFileError, RefreshError
+from tidewater.core.errors import InputMissingError, MissingFileError, RefreshError
 from tidewater.core.files import now, point_link, read_json, write_json
 from tidewater.core.paths import Paths
 from tidewater.location.schema import Key, Location
@@ -17,7 +17,7 @@ def _read_location(file: Path, command: str) -> Location:
     try:
         return read_json(file, Location)
     except MissingFileError:
-        raise RefreshError(f"{file} does not exist; run {command}") from None
+        raise InputMissingError(f"{file} does not exist; run {command}") from None
 
 
 def weather_dir(paths: Paths, lat: float, lon: float) -> Path:

@@ -1,6 +1,7 @@
 {
   lib,
   python3Packages,
+  matugen,
 }:
 
 python3Packages.buildPythonApplication {
@@ -16,6 +17,8 @@ python3Packages.buildPythonApplication {
       ../src
       ../tests
       ../systemd
+      ../config
+      ../assets
     ];
   };
 
@@ -26,6 +29,16 @@ python3Packages.buildPythonApplication {
     pydantic
     typer
     watchfiles
+  ];
+
+  # The default color profiles (config/config.toml) run matugen and
+  # tidewater-matugen-to-color-schema; both are found even when not installed.
+  # Appended, so a matugen of your own comes first.
+  makeWrapperArgs = [
+    "--suffix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ matugen ] + ":${placeholder "out"}/bin")
   ];
 
   nativeCheckInputs = with python3Packages; [
@@ -46,6 +59,10 @@ python3Packages.buildPythonApplication {
     done
     substituteInPlace $out/lib/systemd/user/*.service \
       --replace-fail '%h/.local/bin/' "$out/bin/"
+
+    install -Dm644 config/config.toml $out/share/tidewater/config.toml
+    install -Dm644 assets/logo.svg $out/share/tidewater/logo.svg
+    install -Dm644 assets/wallpaper.png $out/share/tidewater/wallpaper.png
   '';
 
   meta = {
