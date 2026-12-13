@@ -9,11 +9,13 @@ writing has started takes effect after the last write.
 import asyncio
 import logging
 import signal
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from tidewater.core.errors import RefreshError
+from tidewater.core.monitor import watch
 
 RETRY = 60.0
 
@@ -64,9 +66,27 @@ class Loop:
         await self.sleep(delay)
         self.trigger()
 
+    async def _watch(self, endpoint: Path) -> None:
+        """Trigger a refresh when the watched endpoint changes and the input changed.
+
+        A missing endpoint is not an error: `watch` waits for it to appear.
+        """
+        async for _ in watch(endpoint):
+            try:
+                changed = self.daemon.input_changed is None or self.daemon.input_changed()
+            except Exception:
+                log.exception("checking %s failed", endpoint)
+                continue
+            if changed:
+                log.info("%s changed; refreshing", endpoint)
+                self.trigger()
+
     async def run(self) -> None:
         self.trigger()
         timer: asyncio.Task[None] | None = None
+        watcher = None
+        if self.daemon.watch is not None:
+            watcher = asyncio.create_task(self._watch(self.daemon.watch))
         try:
             while True:
                 await self.wanted.wait()
@@ -83,24 +103,34 @@ class Loop:
         finally:
             if timer is not None:
                 timer.cancel()
+            if watcher is not None:
+                watcher.cancel()
+                await asyncio.gather(watcher, return_exceptions=True)
 
 
-async def serve(daemon: Daemon) -> None:
-    """Run the loop until SIGTERM or SIGINT."""
+async def until_signal(work: Coroutine[Any, Any, object]) -> None:
+    """Run `work` until it ends or SIGTERM/SIGINT arrives; a signal is a clean stop."""
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
     assert task is not None
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, task.cancel)
-    minutes = daemon.cadence
-    log.info(
-        "started; %s",
-        f"refresh every {minutes} minute{'s' * (minutes != 1)}" if minutes else "timer off",
-    )
     try:
-        await Loop(daemon).run()
+        await work
     except asyncio.CancelledError:
-        log.info("stopped")
+        pass
     finally:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.remove_signal_handler(sig)
+
+
+async def serve(daemon: Daemon) -> None:
+    """Run the loop until SIGTERM or SIGINT."""
+    minutes = daemon.cadence
+    log.info(
+        "started; %s%s",
+        f"refresh every {minutes} minute{'s' * (minutes != 1)}" if minutes else "timer off",
+        f"; watching {daemon.watch}" if daemon.watch else "",
+    )
+    await until_signal(Loop(daemon).run())
+    log.info("stopped")
