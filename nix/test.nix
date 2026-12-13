@@ -41,7 +41,7 @@ pkgs.testers.runNixOSTest {
       imports = [ common ];
       services.tidewater.settings.weather.refresh-cadence = 5;
       specialisation.changed.configuration = {
-        services.tidewater.settings.weather.refresh-cadence = 6;
+        services.tidewater.settings.weather.refresh-cadence = pkgs.lib.mkForce 6;
       };
     };
 
@@ -105,8 +105,8 @@ pkgs.testers.runNixOSTest {
     with subtest("an unknown key fails the unit, with the reason in the journal"):
         bad.wait_for_unit("multi-user.target")
         bad.wait_until_succeeds(
-            "journalctl _UID=$(id -u alice) -u tidewater-weather -o cat --user-unit tidewater-weather "
-            "| grep colour",
+            "journalctl _UID=$(id -u alice) _SYSTEMD_USER_UNIT=tidewater-weather.service -o cat "
+            "| grep 'weather.colour'",
             timeout=60,
         )
   '';
