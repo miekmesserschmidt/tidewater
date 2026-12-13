@@ -8,7 +8,7 @@ import httpx
 
 from tidewater.core.errors import ProviderError
 from tidewater.core.files import now
-from tidewater.core.http import get_json
+from tidewater.core.http import get_json, url
 from tidewater.public_ip.schema import PublicIp
 
 IPV4_URL = "https://api.ipify.org"
@@ -34,8 +34,8 @@ async def _lookup[A: (IPv4Address, IPv6Address)](
 
 async def fetch(client: httpx.AsyncClient) -> PublicIp:
     v4, v6 = await asyncio.gather(
-        _lookup(client, IPV4_URL, IPv4Address),
-        _lookup(client, IPV6_URL, IPv6Address),
+        _lookup(client, url("IPV4", IPV4_URL), IPv4Address),
+        _lookup(client, url("IPV6", IPV6_URL), IPv6Address),
     )
     for reason in (v4, v6):
         if isinstance(reason, str):

@@ -7,7 +7,7 @@ import httpx
 from pydantic import ValidationError
 
 from tidewater.core.errors import ProviderError
-from tidewater.core.http import get_json
+from tidewater.core.http import get_json, url
 from tidewater.location.schema import Location
 from tidewater.weather.schema import LAYOUT, Day, Days, Meta, Point, Series, Value, Weather
 
@@ -141,7 +141,7 @@ async def fetch(
         "hourly": ",".join(VARIABLES["hourly"].values()),
         "daily": ",".join(VARIABLES["daily"].values()),
     }
-    data = await get_json(client, FORECAST_URL, params)
+    data = await get_json(client, url("FORECAST", FORECAST_URL), params)
     if not isinstance(data, dict) or data.get("error"):
         reason = data.get("reason") if isinstance(data, dict) else None
         raise ProviderError(f"open-meteo: {reason or 'unexpected answer'}")

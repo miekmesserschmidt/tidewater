@@ -1,0 +1,132 @@
+tidewater
+=========
+
+Small daemons that keep data fresh for consumers. Data is JSON in files;
+consumers read files and never talk to a daemon.
+
+```
+tidewater-public-ip ──► std/public-ip ──► tidewater-location ──► std/location ──► tidewater-weather ──► std/weather
+```
+
+The design is in [`design_docs/design/design.md`](design_docs/design/design.md).
+
+
+Install
+-------
+
+Requires Python 3.15 and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv tool install git+https://github.com/miekmesserschmidt/tidewater
+```
+
+This puts `tidewater-public-ip`, `tidewater-location`, `tidewater-weather` and
+`tidewater-monitor` in `~/.local/bin`.
+
+Run the daemons as systemd user units:
+
+```sh
+mkdir -p ~/.config/systemd/user
+curl -fsSL -o ~/.config/systemd/user/tidewater-public-ip.service \
+  https://raw.githubusercontent.com/miekmesserschmidt/tidewater/main/systemd/tidewater-public-ip.service
+curl -fsSL -o ~/.config/systemd/user/tidewater-location.service \
+  https://raw.githubusercontent.com/miekmesserschmidt/tidewater/main/systemd/tidewater-location.service
+curl -fsSL -o ~/.config/systemd/user/tidewater-weather.service \
+  https://raw.githubusercontent.com/miekmesserschmidt/tidewater/main/systemd/tidewater-weather.service
+systemctl --user daemon-reload
+systemctl --user enable --now tidewater-public-ip tidewater-location tidewater-weather
+```
+
+(From a clone: `cp systemd/*.service ~/.config/systemd/user/`.) The order does
+not matter; a daemon waits for its upstream. If uv puts tools somewhere other
+than `~/.local/bin`, edit `ExecStart` in the units.
+
+Logs: `journalctl --user -u 'tidewater-*'`.
+
+
+Reading the data
+----------------
+
+Everything lives under `~/.local/state/tidewater` (`$TIDEWATER_ROOT`, or
+`--root`). Read only `std/`:
+
+| path | content |
+|---|---|
+| `std/public-ip` | `{"ipv4", "ipv6", "age"}` |
+| `std/location` | `{"lat", "lon", "city", "region", "country", "country_code", "timezone", "source", "ip", "age"}` |
+| `std/weather/meta` | the place and `age` of the last weather refresh |
+| `std/weather/current/{quantity}` | `{"value", "unit", "age"}` |
+| `std/weather/forecast/{quantity}`, `history/{quantity}` | hourly series: `{"values": [{"time", "value"}], "unit", "age"}` |
+| `std/weather/daily/{quantity}` | one value per local day: `{"values": [{"date", "value"}], "unit", "age"}` |
+
+- Files are replaced atomically: a reader never sees a partial file.
+- A failed refresh leaves the old file in place. Judge staleness by `age`
+  (UTC, ISO 8601).
+- Units are fixed (°C, %, mm, km/h, °, hPa); `condition_code` is a WMO code.
+
+To react to changes instead of polling:
+
+```sh
+tidewater-monitor ~/.local/state/tidewater/std/weather/meta | while read -r _; do update-bar; done
+```
+
+`tidewater-monitor PATH` prints `PATH` once per change. `PATH` may be a file,
+a directory or a symlink chain, and need not exist yet.
+
+
+Commands
+--------
+
+Every executable takes `--root DIR` and `--config FILE`.
+
+```sh
+tidewater-public-ip refresh                    # fetch the public addresses
+tidewater-location refresh [IP]                # location of the current (or given) ip
+tidewater-location grab springfield illinois   # fetch a place by name; prints its key
+tidewater-location grab --lat 52.37 --lon 4.89 --as nl/home
+tidewater-location set nl/amsterdam            # use a grabbed place
+tidewater-location set ip                      # back to the public-ip location
+tidewater-weather refresh                      # weather for std/location
+tidewater-weather refresh -33.87 151.21        # or for a place: LAT LON, --ip IP, --named KEY
+tidewater-{public-ip,location,weather} daemon [--refresh-cadence MINUTES]
+```
+
+A refresh with an argument only fills the cache; without one it also updates
+`std/`. Commands exit 0 on success, 1 on failure (reason on stderr), 2 on a
+usage error.
+
+
+Settings
+--------
+
+`~/.config/tidewater/config.toml` (then `$XDG_CONFIG_DIRS`, e.g.
+`/etc/xdg/tidewater/config.toml`). Every key is optional; these are the
+defaults:
+
+```toml
+# root = "~/.local/state/tidewater"
+
+[public-ip]
+refresh-cadence = 10           # minutes
+
+[location]
+refresh-cadence = 0            # minutes; 0 = only when the public ip changes
+
+[weather]
+refresh-cadence = 30           # minutes
+forecast-days = 7
+history-days = 7
+```
+
+Restart the daemons after editing it.
+
+
+Development
+-----------
+
+```sh
+uv sync
+uv run pytest               # unit and end-to-end tests; no network
+uv run pytest -m live       # the providers, for real
+uv run ruff check . && uv run ruff format --check .
+```

@@ -1,0 +1,12 @@
+[Unit]
+Description=tidewater: Keep std/public-ip fresh
+Documentation=https://github.com/miekmesserschmidt/tidewater
+
+[Service]
+# `uv tool install` puts the executables in ~/.local/bin.
+ExecStart=%h/.local/bin/tidewater-public-ip daemon
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

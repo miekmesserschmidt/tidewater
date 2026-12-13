@@ -1,5 +1,6 @@
 """The one HTTP client all providers use (§3.4)."""
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -10,6 +11,11 @@ from tidewater import __version__
 from tidewater.core.errors import ProviderError
 
 TIMEOUT = 10.0
+
+
+def url(name: str, default: str) -> str:
+    """A provider URL; `TIDEWATER_{name}_URL` overrides it (for the end-to-end test only)."""
+    return os.environ.get(f"TIDEWATER_{name}_URL", default)
 
 
 def client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:

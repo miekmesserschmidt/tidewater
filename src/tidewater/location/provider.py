@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from tidewater.core.errors import ProviderError
 from tidewater.core.files import now
-from tidewater.core.http import get_json
+from tidewater.core.http import get_json, url
 from tidewater.location.schema import Key, Location, slug
 
 IPWHOIS_URL = "https://ipwho.is/"
@@ -24,7 +24,7 @@ def _text(value: Any) -> str | None:
 
 
 async def by_ip(client: httpx.AsyncClient, ip: str) -> Location:
-    data = await get_json(client, f"{IPWHOIS_URL}{ip}")
+    data = await get_json(client, f"{url('IPWHOIS', IPWHOIS_URL)}{ip}")
     if not isinstance(data, dict) or data.get("success") is not True:
         message = data.get("message") if isinstance(data, dict) else None
         raise ProviderError(f"ipwho.is: no location for {ip}: {message or 'lookup failed'}")
@@ -48,7 +48,9 @@ async def by_ip(client: httpx.AsyncClient, ip: str) -> Location:
 
 async def _search(client: httpx.AsyncClient, name: str) -> list[dict[str, Any]]:
     data = await get_json(
-        client, GEOCODE_URL, {"name": name, "count": 10, "language": "en", "format": "json"}
+        client,
+        url("GEOCODE", GEOCODE_URL),
+        {"name": name, "count": 10, "language": "en", "format": "json"},
     )
     results = data.get("results") if isinstance(data, dict) else None
     return [r for r in results or [] if isinstance(r, dict)]
@@ -109,7 +111,9 @@ async def by_name(client: httpx.AsyncClient, query: str) -> tuple[Key, Location]
 async def timezone_at(client: httpx.AsyncClient, lat: float, lon: float) -> str:
     """The forecast endpoint with no variables answers with just the timezone."""
     data = await get_json(
-        client, FORECAST_URL, {"latitude": lat, "longitude": lon, "timezone": "auto"}
+        client,
+        url("FORECAST", FORECAST_URL),
+        {"latitude": lat, "longitude": lon, "timezone": "auto"},
     )
     timezone = data.get("timezone") if isinstance(data, dict) else None
     if not _text(timezone):
