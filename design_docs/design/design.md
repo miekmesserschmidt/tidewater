@@ -288,10 +288,10 @@ class Location(BaseModel):
     city: str | None
     region: str | None
     country: str | None
-    country_code: str | None          # ISO 3166-1 alpha-2, upper case
-    timezone: str                     # IANA name, e.g. "Europe/Amsterdam"
+    country_code: str | None  # ISO 3166-1 alpha-2, upper case
+    timezone: str  # IANA name, e.g. "Europe/Amsterdam"
     source: Literal["public-ip", "manual"]
-    ip: IPv4Address | IPv6Address | None   # set when source is "public-ip"
+    ip: IPv4Address | IPv6Address | None  # set when source is "public-ip"
     age: datetime
 ```
 
@@ -391,31 +391,36 @@ Units are fixed; consumers convert.
 
 ```python
 class Meta(BaseModel):
-    lat: float                # as requested, unrounded
+    lat: float  # as requested, unrounded
     lon: float
-    timezone: str             # IANA name of the place
-    location: Location | None # the location refreshed for, when known
+    timezone: str  # IANA name of the place
+    location: Location | None  # the location refreshed for, when known
     age: datetime
 
-class Value(BaseModel):       # current/*
+
+class Value(BaseModel):  # current/*
     value: float | int | bool
     unit: str | None
     age: datetime
 
+
 class Point(BaseModel):
-    time: datetime            # UTC, start of the hour
+    time: datetime  # UTC, start of the hour
     value: float | int | None
 
-class Series(BaseModel):      # forecast/*, history/*
-    values: list[Point]       # oldest first
+
+class Series(BaseModel):  # forecast/*, history/*
+    values: list[Point]  # oldest first
     unit: str | None
     age: datetime
 
+
 class Day(BaseModel):
-    date: date                # local date at the place (meta.timezone)
+    date: date  # local date at the place (meta.timezone)
     value: float | int | datetime | None
 
-class Days(BaseModel):        # daily/*
+
+class Days(BaseModel):  # daily/*
     values: list[Day]
     unit: str | None
     age: datetime

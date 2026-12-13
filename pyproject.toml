@@ -1,0 +1,40 @@
+[project]
+name = "tidewater"
+version = "0.1.0"
+description = "Small daemons that keep weather, location and public ip data fresh in JSON files"
+requires-python = ">=3.15"
+dependencies = [
+    "httpx",
+    "pydantic>=2",
+    "typer",
+    "watchfiles",
+]
+
+[project.scripts]
+tidewater-monitor = "tidewater.core.monitor:main"
+tidewater-public-ip = "tidewater.public_ip.cli:main"
+tidewater-location = "tidewater.location.cli:main"
+tidewater-weather = "tidewater.weather.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: talks to the real provider APIs (deselected by default)"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

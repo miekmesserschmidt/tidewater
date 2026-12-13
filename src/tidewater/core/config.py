@@ -1,0 +1,75 @@
+"""config.toml: one table per daemon, every key optional (§3.3)."""
+
+import os
+import tomllib
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from tidewater.core.errors import ConfigError
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        alias_generator=lambda name: name.replace("_", "-"),
+        populate_by_name=True,
+    )
+
+
+class PublicIpSettings(Section):
+    refresh_cadence: int = Field(10, ge=0)
+
+
+class LocationSettings(Section):
+    refresh_cadence: int = Field(0, ge=0)
+
+
+class WeatherSettings(Section):
+    refresh_cadence: int = Field(30, ge=0)
+    forecast_days: int = Field(7, ge=1, le=15)
+    history_days: int = Field(7, ge=0, le=92)
+
+
+class Config(Section):
+    root: str | None = None
+    public_ip: PublicIpSettings = PublicIpSettings()
+    location: LocationSettings = LocationSettings()
+    weather: WeatherSettings = WeatherSettings()
+
+
+def find() -> Path | None:
+    """$XDG_CONFIG_HOME first, then each of $XDG_CONFIG_DIRS; the first file found."""
+    home = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
+    dirs = os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg"
+    for base in [home, *dirs.split(":")]:
+        if not base:
+            continue
+        path = Path(base).expanduser() / "tidewater" / "config.toml"
+        if path.is_file():
+            return path
+    return None
+
+
+def load(path: Path | None = None) -> Config:
+    """Load `path`, or the file `find()` returns; no file gives all defaults.
+
+    An explicit `path` must exist.
+    """
+    if path is None:
+        path = find()
+        if path is None:
+            return Config()
+    try:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    except FileNotFoundError:
+        raise ConfigError(f"config file {path} does not exist") from None
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"{path}: {e}") from None
+    try:
+        # Keys in the file are kebab-case only; snake_case is for Python callers.
+        return Config.model_validate(data, by_alias=True, by_name=False)
+    except ValidationError as e:
+        raise ConfigError(f"{path}: {e}") from None
