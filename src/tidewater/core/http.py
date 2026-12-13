@@ -1,5 +1,7 @@
 """The one HTTP client all providers use (§3.4)."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -16,6 +18,16 @@ def client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClie
         headers={"User-Agent": f"tidewater/{__version__}"},
         transport=transport,
     )
+
+
+@asynccontextmanager
+async def session(given: httpx.AsyncClient | None = None) -> AsyncIterator[httpx.AsyncClient]:
+    """`given` if there is one (tests), else a new client closed on exit."""
+    if given is not None:
+        yield given
+    else:
+        async with client() as c:
+            yield c
 
 
 async def get_json(

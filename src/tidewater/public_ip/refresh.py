@@ -53,11 +53,8 @@ async def refresh(
     carry: Carry | None = None,
 ) -> PublicIp:
     """Fetch both addresses, write cache/public-ip, ensure std/public-ip."""
-    if client is None:
-        async with http.client() as client:
-            result = await provider.fetch(client)
-    else:
-        result = await provider.fetch(client)
+    async with http.session(client) as c:
+        result = await provider.fetch(c)
     if carry is not None:
         try:
             old = read_json(paths.public_ip_file, PublicIp)

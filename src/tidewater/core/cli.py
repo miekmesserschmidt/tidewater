@@ -52,6 +52,7 @@ def make_app(name: str, help: str) -> typer.Typer:
             level=logging.INFO, stream=sys.stderr, format=f"{name}: %(message)s", force=True
         )
         logging.getLogger("httpx").setLevel(logging.WARNING)
+        logging.getLogger("watchfiles").setLevel(logging.WARNING)
         try:
             loaded = config_.load(config)
         except RefreshError as e:

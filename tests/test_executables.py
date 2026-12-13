@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 BIN = Path(sys.executable).parent
-STUBS = ["tidewater-location", "tidewater-weather"]
-EXECUTABLES = ["tidewater-monitor", "tidewater-public-ip", *STUBS]
+STUBS = ["tidewater-weather"]
+EXECUTABLES = ["tidewater-monitor", "tidewater-public-ip", "tidewater-location", *STUBS]
 
 
 @pytest.mark.parametrize("name", EXECUTABLES)
